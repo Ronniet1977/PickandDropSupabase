@@ -81,12 +81,22 @@ struct SupabaseLoad: Codable, Identifiable {
 }
 
 struct SupabaseFuel: Codable, Identifiable {
+    
     let id: UUID
+    
     let driver_name: String?
     let truck_number: String?
+    
+    let odometer_miles: Double?
+    let gallons: Double?
+    
     let amount: Double?
-    let created_at: String?
+    let price_per_gallon: Double?
+    
+    let pump_photo_path: String?
     let receipt_path: String?
+    
+    let created_at: String?
     let is_archived: Bool?
 }
 

@@ -12,9 +12,14 @@ struct AddFuelView: View {
     
     @StateObject private var notificationManager = NotificationSyncManager()
     
+    @State private var odometerMiles = ""
+    @State private var gallons = ""
     @State private var fuelAmount = ""
     
-    @State private var showCamera = false
+    @State private var showPumpCamera = false
+    @State private var pumpImage: UIImage?
+    
+    @State private var showReceiptCamera = false
     @State private var receiptImage: UIImage?
     
     @State private var trucks: [SupabaseTruck] = []
@@ -117,6 +122,36 @@ struct AddFuelView: View {
                                         RoundedRectangle(cornerRadius: 18)
                                     )
                                 }
+                                
+                                Text("Truck Mileage")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.white.opacity(0.7))
+                                
+                                TextField(
+                                    "Enter Odometer Mileage",
+                                    text: $odometerMiles
+                                )
+                                .keyboardType(.numberPad)
+                                .textFieldStyle(.plain)
+                                .padding()
+                                .background(.white.opacity(0.08))
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                .foregroundStyle(.white)
+                                
+                                Text("Gallons")
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.white.opacity(0.7))
+                                
+                                TextField(
+                                    "Enter Gallons",
+                                    text: $gallons
+                                )
+                                .keyboardType(.decimalPad)
+                                .textFieldStyle(.plain)
+                                .padding()
+                                .background(.white.opacity(0.08))
+                                .clipShape(RoundedRectangle(cornerRadius: 18))
+                                .foregroundStyle(.white)
 
                                 Text("Fuel Amount")
                                     .font(.caption.bold())
@@ -157,13 +192,43 @@ struct AddFuelView: View {
                             
                             Button {
                                 
-                                showCamera = true
+                                showPumpCamera = true
                                 
                             } label: {
                                 
                                 HStack(spacing: 12) {
                                     
-                                    Image(systemName: "camera.fill")
+                                    Image(systemName: "fuelpump.fill")
+                                    
+                                    Text(
+                                        pumpImage == nil
+                                        ? "Take Pump Photo"
+                                        : "Pump Photo Added"
+                                    )
+                                    .fontWeight(.bold)
+                                }
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(
+                                    pumpImage == nil
+                                    ? Color.blue
+                                    : Color.green
+                                )
+                                .clipShape(
+                                    RoundedRectangle(cornerRadius: 22)
+                                )
+                            }
+                            
+                            Button {
+                                
+                                showReceiptCamera = true
+                                
+                            } label: {
+                                
+                                HStack(spacing: 12) {
+                                    
+                                    Image(systemName: "doc.text.fill")
                                     
                                     Text(
                                         receiptImage == nil
@@ -220,7 +285,11 @@ struct AddFuelView: View {
                         .disabled(
                             isSavingFuel ||
                             selectedTruckNumber.isEmpty ||
-                            (Double(fuelAmount) ?? 0) <= 0
+                            (Double(odometerMiles) ?? 0) <= 0 ||
+                            (Double(gallons) ?? 0) <= 0 ||
+                            (Double(fuelAmount) ?? 0) <= 0 ||
+                            pumpImage == nil ||
+                            receiptImage == nil
                         )
 
                     Spacer(minLength: 40)
@@ -267,8 +336,14 @@ struct AddFuelView: View {
                 }
             }
         }
-        .sheet(isPresented: $showCamera) {
-
+        .sheet(isPresented: $showPumpCamera) {
+            
+            CameraPicker(
+                image: $pumpImage
+            )
+        }
+        .sheet(isPresented: $showReceiptCamera) {
+            
             CameraPicker(
                 image: $receiptImage
             )
@@ -292,79 +367,146 @@ struct AddFuelView: View {
     }
     
     func saveFuel() {
-
+        
         guard
-            let amountValue = Double(fuelAmount),
-            amountValue > 0
+            let odometerValue =
+                Double(odometerMiles),
+            odometerValue > 0,
+            
+                let gallonsValue =
+                Double(gallons),
+            gallonsValue > 0,
+            
+                let amountValue =
+                Double(fuelAmount),
+            amountValue > 0,
+            
+                let capturedPumpImage =
+                pumpImage,
+            
+                let capturedReceiptImage =
+                receiptImage
         else {
+            
             isSavingFuel = false
             return
         }
-
-        let amount = amountValue
-
+        
         Task {
-
+            
             defer {
                 Task { @MainActor in
                     isSavingFuel = false
                 }
             }
-
-            var receiptPath: String?
-
-            if let receiptImage {
-
-                receiptPath =
-                    await FuelReceiptStorageManager.shared
-                        .uploadReceipt(
-                            image: receiptImage,
-                            driverName: driver.name
-                        )
+            
+            let pumpPhotoPath =
+            await FuelReceiptStorageManager.shared
+                .uploadReceipt(
+                    image: capturedPumpImage,
+                    driverName:
+                        driver.name
+                )
+            
+            guard let pumpPhotoPath else {
+                
+                print(
+                    "❌ Pump photo upload failed"
+                )
+                
+                return
+            }
+            
+            let receiptPath =
+            await FuelReceiptStorageManager.shared
+                .uploadReceipt(
+                    image: capturedReceiptImage,
+                    driverName:
+                        driver.name
+                )
+            
+            guard let receiptPath else {
+                
+                print(
+                    "❌ Fuel receipt upload failed"
+                )
+                
+                return
             }
             
             let fuelDriverName =
-                cloudDrivers.first {
-                    $0.truck_number == selectedTruckNumber
-                }?.name ?? driver.name
-
+            cloudDrivers.first {
+                $0.truck_number ==
+                selectedTruckNumber
+            }?.name
+            ?? driver.name
+            
             let saved =
-                await FuelSupabaseManager.shared.addFuel(
-                    driverName: fuelDriverName,
-                    truckNumber: selectedTruckNumber,
-                    amount: amountValue,
-                    receiptPath: receiptPath
+            await FuelSupabaseManager.shared
+                .addFuel(
+                    driverName:
+                        fuelDriverName,
+                    truckNumber:
+                        selectedTruckNumber,
+                    odometerMiles:
+                        odometerValue,
+                    gallons:
+                        gallonsValue,
+                    amount:
+                        amountValue,
+                    pumpPhotoPath:
+                        pumpPhotoPath,
+                    receiptPath:
+                        receiptPath
                 )
-
+            
             guard saved else {
-
-                print("❌ Fuel was not saved — keeping screen open")
-
+                
+                print(
+                    "❌ Fuel was not saved — keeping screen open"
+                )
+                
                 return
             }
-
-            // Only update shift after Supabase succeeds.
+            
             if let shift = activeShift {
-
-                shift.fuelTotal += amount
-
+                
+                shift.fuelTotal +=
+                amountValue
+                
                 do {
+                    
                     try context.save()
-                    print("✅ Shift fuel total updated")
+                    
+                    print(
+                        "✅ Shift fuel total updated"
+                    )
+                    
                 } catch {
-                    print("❌ Shift fuel total save failed:", error)
+                    
+                    print(
+                        "❌ Shift fuel total save failed:",
+                        error
+                    )
                 }
             }
-
+            
             sendAdminNotification(
-                type: "Fuel Added",
+                type:
+                    "Fuel Added",
                 message:
-                    "\(driver.name) added fuel to Truck \(selectedTruckNumber) • $\(String(format: "%.2f", amountValue))"
+                    "\(driver.name) added \(String(format: "%.2f", gallonsValue)) gallons to Truck \(selectedTruckNumber) • $\(String(format: "%.2f", amountValue))"
             )
-
+            
             await MainActor.run {
+                
+                odometerMiles = ""
+                gallons = ""
                 fuelAmount = ""
+                
+                pumpImage = nil
                 receiptImage = nil
+                
                 dismiss()
             }
         }

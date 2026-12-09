@@ -16,37 +16,175 @@ final class FuelSupabaseManager {
     func addFuel(
         driverName: String,
         truckNumber: String,
+        odometerMiles: Double,
+        gallons: Double,
         amount: Double,
-        receiptPath: String? = nil
+        pumpPhotoPath: String,
+        receiptPath: String
     ) async -> Bool {
-
-        var body: [String: Any] = [
-            "driver_name": driverName,
-            "truck_number": truckNumber,
-            "amount": amount
+        
+        let pricePerGallon =
+        gallons > 0
+        ? amount / gallons
+        : 0
+        
+        let body: [String: Any] = [
+            
+            "driver_name":
+                driverName,
+            
+            "truck_number":
+                truckNumber,
+            
+            "odometer_miles":
+                odometerMiles,
+            
+            "gallons":
+                gallons,
+            
+            "amount":
+                amount,
+            
+            "price_per_gallon":
+                pricePerGallon,
+            
+            "pump_photo_path":
+                pumpPhotoPath,
+            
+            "receipt_path":
+                receiptPath
         ]
-
-        if let receiptPath {
-            body["receipt_path"] = receiptPath
-        }
-
+        
         do {
+            
             let data =
-                try JSONSerialization.data(
-                    withJSONObject: body
-                )
-
-            _ = try await SupabaseRESTManager.shared.request(
-                table: "pickdrop_fuel",
-                method: "POST",
-                body: data
+            try JSONSerialization.data(
+                withJSONObject: body
             )
-
-            print("✅ Supabase fuel added")
+            
+            _ =
+            try await
+            SupabaseRESTManager.shared
+                .request(
+                    table:
+                        "pickdrop_fuel",
+                    method:
+                        "POST",
+                    body:
+                        data
+                )
+            
+            print(
+                "✅ Supabase fuel added"
+            )
+            
             return true
-
+            
         } catch {
-            print("❌ Supabase fuel add failed:", error)
+            
+            print(
+                "❌ Supabase fuel add failed:",
+                error
+            )
+            
+            return false
+        }
+    }
+    
+    func updateFuel(
+        id: UUID,
+        driverName: String,
+        truckNumber: String,
+        odometerMiles: Double?,
+        gallons: Double?,
+        amount: Double
+    ) async -> Bool {
+        
+        let pricePerGallon: Any
+        
+        if let gallons,
+           gallons > 0 {
+            
+            pricePerGallon =
+            amount / gallons
+            
+        } else {
+            
+            pricePerGallon =
+            NSNull()
+        }
+        
+        var body: [String: Any] = [
+            
+            "driver_name":
+                driverName,
+            
+            "truck_number":
+                truckNumber,
+            
+            "amount":
+                amount,
+            
+            "price_per_gallon":
+                pricePerGallon
+        ]
+        
+        if let odometerMiles {
+            
+            body["odometer_miles"] =
+            odometerMiles
+            
+        } else {
+            
+            body["odometer_miles"] =
+            NSNull()
+        }
+        
+        if let gallons {
+            
+            body["gallons"] =
+            gallons
+            
+        } else {
+            
+            body["gallons"] =
+            NSNull()
+        }
+        
+        do {
+            
+            let data =
+            try JSONSerialization.data(
+                withJSONObject: body
+            )
+            
+            _ =
+            try await
+            SupabaseRESTManager.shared
+                .request(
+                    table:
+                        "pickdrop_fuel",
+                    method:
+                        "PATCH",
+                    query:
+                        "?id=eq.\(id.uuidString)",
+                    body:
+                        data
+                )
+            
+            print(
+                "✅ Fuel entry updated"
+            )
+            
+            return true
+            
+        } catch {
+            
+            print(
+                "❌ Fuel update failed:",
+                error
+            )
+            
             return false
         }
     }
