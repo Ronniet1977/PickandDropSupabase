@@ -27,6 +27,9 @@ struct AddFuelView: View {
     @State private var isSavingFuel = false
     @State private var supabaseDriver: SupabaseDriver?
     @State private var cloudDrivers: [SupabaseDriver] = []
+    @State private var isScanningReceipt = false
+    @State private var showFuelScanResult = false
+    @State private var fuelScanMessage = ""
     
     var settings: CompanySettings? {
         companySettings.first
@@ -283,6 +286,7 @@ struct AddFuelView: View {
                         }
                         .padding(.horizontal)
                         .disabled(
+                            isScanningReceipt ||
                             isSavingFuel ||
                             selectedTruckNumber.isEmpty ||
                             (Double(odometerMiles) ?? 0) <= 0 ||
@@ -342,11 +346,30 @@ struct AddFuelView: View {
                 image: $pumpImage
             )
         }
-        .sheet(isPresented: $showReceiptCamera) {
+        .sheet(
+            isPresented: $showReceiptCamera,
+            onDismiss: {
+                
+                if let image = receiptImage {
+                    
+                    Task {
+                        await scanFuelReceipt(image)
+                    }
+                }
+            }
+        ) {
+            CameraPicker(image: $receiptImage)
+        }
+        .alert(
+            "Fuel Receipt Scan",
+            isPresented: $showFuelScanResult
+        ) {
             
-            CameraPicker(
-                image: $receiptImage
-            )
+            Button("OK", role: .cancel) {}
+            
+        } message: {
+            
+            Text(fuelScanMessage)
         }
     }
     
@@ -364,6 +387,88 @@ struct AddFuelView: View {
         )
 
         notificationManager.sendNotification(note)
+    }
+    
+    @MainActor
+    private func scanFuelReceipt(
+        _ image: UIImage
+    ) async {
+        
+        isScanningReceipt = true
+        
+        defer {
+            isScanningReceipt = false
+            showFuelScanResult = true
+        }
+        
+        do {
+            
+            let result =
+            try await FuelReceiptOCR.scan(
+                image: image
+            )
+            
+            if result.isVerified {
+                
+                if let value = result.gallons {
+                    
+                    gallons = String(
+                        format: "%.3f",
+                        value
+                    )
+                }
+                
+                if let value = result.totalPaid {
+                    
+                    fuelAmount = String(
+                        format: "%.2f",
+                        value
+                    )
+                }
+                
+                fuelScanMessage =
+    """
+    Gallons: \(gallons)
+    Total Paid: $\(fuelAmount)
+    
+    Please verify these numbers
+    against your receipt before saving.
+    """
+                
+            } else {
+
+    let scannedGallons =
+        result.gallons.map {
+            String(format: "%.3f", $0)
+        } ?? "Not Read"
+
+    let scannedPrice =
+        result.pricePerGallon.map {
+            String(format: "%.3f", $0)
+        } ?? "Not Read"
+
+    let scannedTotal =
+        result.totalPaid.map {
+            String(format: "%.2f", $0)
+        } ?? "Not Read"
+
+    fuelScanMessage =
+        """
+        Unable to verify receipt.
+
+        Gallons: \(scannedGallons)
+        Price/Gal: \(scannedPrice)
+        Total: \(scannedTotal)
+
+        Please enter manually.
+        """
+}
+            
+        } catch {
+            
+            fuelScanMessage =
+            "Unable to scan receipt. Please enter the information manually."
+        }
     }
     
     func saveFuel() {
