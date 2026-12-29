@@ -51,6 +51,12 @@
 		879F500B301EFCFC007C5D1C /* ScaleTicketOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879F500A301EFCF7007C5D1C /* ScaleTicketOCR.swift */; };
 		879FD9752FC1564D00DEAC87 /* DriverSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879FD9742FC155FE00DEAC87 /* DriverSessionManager.swift */; };
 		879FD98C2FC2592E00DEAC87 /* NotificationSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */; };
+		87AE4D8F30E4582800B52DC2 /* TicketPhotoStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D8E30E4582400B52DC2 /* TicketPhotoStorageManager.swift */; };
+		87AE4D9130E45D4700B52DC2 /* TicketStorageImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */; };
+		87AE4D9330E45E5500B52DC2 /* PhotoAlbumManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */; };
+		87AE4D9530E45F9400B52DC2 /* TicketPhotoArchiveManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */; };
+		87AE4D9730E46C6200B52DC2 /* PhotoExportResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9630E46C5E00B52DC2 /* PhotoExportResult.swift */; };
+		87AE4D9930E46FB900B52DC2 /* PhotoPathFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9830E46FB300B52DC2 /* PhotoPathFilter.swift */; };
 		87FC05093031FE75001C2F7E /* SupabaseAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */; };
 		87FC050B303219F8001C2F7E /* AuthKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC050A303219F4001C2F7E /* AuthKeychain.swift */; };
 		87FC050D30321E91001C2F7E /* AdminDriverAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC050C30321E8D001C2F7E /* AdminDriverAuthManager.swift */; };
@@ -103,6 +109,12 @@
 		879F500A301EFCF7007C5D1C /* ScaleTicketOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleTicketOCR.swift; sourceTree = "<group>"; };
 		879FD9742FC155FE00DEAC87 /* DriverSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriverSessionManager.swift; sourceTree = "<group>"; };
 		879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSyncManager.swift; sourceTree = "<group>"; };
+		87AE4D8E30E4582400B52DC2 /* TicketPhotoStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketPhotoStorageManager.swift; sourceTree = "<group>"; };
+		87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketStorageImage.swift; sourceTree = "<group>"; };
+		87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAlbumManager.swift; sourceTree = "<group>"; };
+		87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketPhotoArchiveManager.swift; sourceTree = "<group>"; };
+		87AE4D9630E46C5E00B52DC2 /* PhotoExportResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoExportResult.swift; sourceTree = "<group>"; };
+		87AE4D9830E46FB300B52DC2 /* PhotoPathFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPathFilter.swift; sourceTree = "<group>"; };
 		87DE09572FA52A09007E9268 /* PickandDropLLCSupabase.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PickandDropLLCSupabase.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthManager.swift; sourceTree = "<group>"; };
 		87FC050A303219F4001C2F7E /* AuthKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthKeychain.swift; sourceTree = "<group>"; };
@@ -136,57 +148,63 @@
 		8751679A2FAD689800E8B528 /* PickandDrop */ = {
 			isa = PBXGroup;
 			children = (
-				8724F9C930660AE3003FDB3D /* DriverReminderManager.swift */,
-				8771AB3E305DEF4D00331807 /* BiometricAuthManager.swift */,
-				8771AAA9305CB75800331807 /* WeeklyDriverVerificationView.swift */,
-				8771AA8F305B953900331807 /* ManageTrucksView.swift */,
-				8771AA8D305B92B700331807 /* TruckSupabaseManager.swift */,
-				8743DB4C3044B11C008B5C84 /* AppUpdateAdminView.swift */,
-				8743D9F8303FBFCC008B5C84 /* LegacyShiftMigrationManager.swift */,
-				8743D9F6303FBF7A008B5C84 /* DailyTimeTicketView.swift */,
-				8743D9F4303FBECC008B5C84 /* ShiftSupabaseManager.swift */,
-				87FC050C30321E8D001C2F7E /* AdminDriverAuthManager.swift */,
-				87FC050A303219F4001C2F7E /* AuthKeychain.swift */,
-				87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */,
-				879F500A301EFCF7007C5D1C /* ScaleTicketOCR.swift */,
-				8787AB2E2FD526B100A8DC15 /* SupabaseStorageImage.swift */,
-				8787AB212FD4E8E900A8DC15 /* FuelReceiptManager.swift */,
-				8787AB1F2FD4CD0C00A8DC15 /* FuelReceiptStorageManager.swift */,
-				8787AAA92FD2A70E00A8DC15 /* FuelSupabaseManager.swift */,
-				8787AAA22FD2155900A8DC15 /* DriverSupabaseManager.swift */,
-				8787AAA02FD20B2600A8DC15 /* NotificationSupabaseManager.swift */,
-				8787AA9E2FD20AF800A8DC15 /* PickDropNotification.swift */,
-				8787AA9C2FD2074C00A8DC15 /* SupabaseRESTManager.swift */,
-				8787AA9A2FD2071700A8DC15 /* SupabaseConfig.swift */,
-				879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */,
-				879FD9742FC155FE00DEAC87 /* DriverSessionManager.swift */,
-				8760FA792FBD817B00AADD94 /* DriverFilesView.swift */,
-				8760FA772FBD7E9000AADD94 /* HelpView.swift */,
-				8760FA752FBD7A1100AADD94 /* CameraPicker.swift */,
-				8789BB042FB0604F004400C5 /* CompanySetupView.swift */,
-				8789BB022FB04403004400C5 /* CompanySettings.swift */,
+				87AE4D9830E46FB300B52DC2 /* PhotoPathFilter.swift */,
+				87AE4D9630E46C5E00B52DC2 /* PhotoExportResult.swift */,
+				87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */,
+				87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */,
+				87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */,
 				875167852FAD689800E8B528 /* AddFuelView.swift */,
 				875167862FAD689800E8B528 /* AddLoadView.swift */,
 				875167872FAD689800E8B528 /* AdminDashboardView.swift */,
+				87FC050C30321E8D001C2F7E /* AdminDriverAuthManager.swift */,
+				8743DB4C3044B11C008B5C84 /* AppUpdateAdminView.swift */,
 				875167882FAD689800E8B528 /* Assets.xcassets */,
+				87FC050A303219F4001C2F7E /* AuthKeychain.swift */,
+				8771AB3E305DEF4D00331807 /* BiometricAuthManager.swift */,
+				8760FA752FBD7A1100AADD94 /* CameraPicker.swift */,
+				8789BB022FB04403004400C5 /* CompanySettings.swift */,
+				8789BB042FB0604F004400C5 /* CompanySetupView.swift */,
 				875167892FAD689800E8B528 /* CSVExporter.swift */,
+				8743D9F6303FBF7A008B5C84 /* DailyTimeTicketView.swift */,
 				8751678B2FAD689800E8B528 /* DriverDashboardView.swift */,
 				8751678C2FAD689800E8B528 /* DriverDetailView.swift */,
+				8760FA792FBD817B00AADD94 /* DriverFilesView.swift */,
 				8749487A2FAEC7DE006E0BFB /* DriverManagerView.swift */,
+				8724F9C930660AE3003FDB3D /* DriverReminderManager.swift */,
+				879FD9742FC155FE00DEAC87 /* DriverSessionManager.swift */,
+				8787AAA22FD2155900A8DC15 /* DriverSupabaseManager.swift */,
 				8751678D2FAD689800E8B528 /* FinishDayView.swift */,
+				8787AB212FD4E8E900A8DC15 /* FuelReceiptManager.swift */,
+				8787AB1F2FD4CD0C00A8DC15 /* FuelReceiptStorageManager.swift */,
+				8787AAA92FD2A70E00A8DC15 /* FuelSupabaseManager.swift */,
+				8760FA772FBD7E9000AADD94 /* HelpView.swift */,
 				8751678E2FAD689800E8B528 /* Info.plist */,
+				8743D9F8303FBFCC008B5C84 /* LegacyShiftMigrationManager.swift */,
 				8751678F2FAD689800E8B528 /* LoadListView.swift */,
+				874948682FAEBC7D006E0BFB /* Login */,
+				8771AA8F305B953900331807 /* ManageTrucksView.swift */,
 				875167902FAD689800E8B528 /* Models.swift */,
 				875167912FAD689800E8B528 /* MyApp.swift */,
+				8787AAA02FD20B2600A8DC15 /* NotificationSupabaseManager.swift */,
+				879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */,
 				875167922FAD689800E8B528 /* PickandDrop.entitlements */,
+				8787AA9E2FD20AF800A8DC15 /* PickDropNotification.swift */,
 				875167932FAD689800E8B528 /* PickupDeliveryView.swift */,
+				875167B02FAD68AB00E8B528 /* Reports */,
 				875167952FAD689800E8B528 /* RootView.swift */,
+				879F500A301EFCF7007C5D1C /* ScaleTicketOCR.swift */,
 				875167962FAD689800E8B528 /* SetupView.swift */,
 				875167972FAD689800E8B528 /* ShareSheet.swift */,
+				8743D9F4303FBECC008B5C84 /* ShiftSupabaseManager.swift */,
 				875167982FAD689800E8B528 /* StartShiftView.swift */,
 				875167992FAD689800E8B528 /* StorageManager.swift */,
-				874948682FAEBC7D006E0BFB /* Login */,
-				875167B02FAD68AB00E8B528 /* Reports */,
+				87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */,
+				8787AA9A2FD2071700A8DC15 /* SupabaseConfig.swift */,
+				8787AA9C2FD2074C00A8DC15 /* SupabaseRESTManager.swift */,
+				8787AB2E2FD526B100A8DC15 /* SupabaseStorageImage.swift */,
+				87AE4D8E30E4582400B52DC2 /* TicketPhotoStorageManager.swift */,
+				8771AA8D305B92B700331807 /* TruckSupabaseManager.swift */,
+				8771AAA9305CB75800331807 /* WeeklyDriverVerificationView.swift */,
 			);
 			path = PickandDrop;
 			sourceTree = "<group>";
@@ -303,18 +321,24 @@
 				875167A52FAD689800E8B528 /* FinishDayView.swift in Sources */,
 				875167A62FAD689800E8B528 /* LoadListView.swift in Sources */,
 				8787AB2F2FD526B500A8DC15 /* SupabaseStorageImage.swift in Sources */,
+				87AE4D9730E46C6200B52DC2 /* PhotoExportResult.swift in Sources */,
+				87AE4D9130E45D4700B52DC2 /* TicketStorageImage.swift in Sources */,
 				8787AA9F2FD20AFC00A8DC15 /* PickDropNotification.swift in Sources */,
 				8787AB202FD4CD1000A8DC15 /* FuelReceiptStorageManager.swift in Sources */,
 				875167A72FAD689800E8B528 /* Models.swift in Sources */,
+				87AE4D8F30E4582800B52DC2 /* TicketPhotoStorageManager.swift in Sources */,
+				87AE4D9930E46FB900B52DC2 /* PhotoPathFilter.swift in Sources */,
 				8760FA782FBD7E9800AADD94 /* HelpView.swift in Sources */,
 				875167A82FAD689800E8B528 /* MyApp.swift in Sources */,
 				875167A92FAD689800E8B528 /* PickupDeliveryView.swift in Sources */,
 				8760FA762FBD7A1600AADD94 /* CameraPicker.swift in Sources */,
 				8787AAAA2FD2A71500A8DC15 /* FuelSupabaseManager.swift in Sources */,
 				8787AAA12FD20B2A00A8DC15 /* NotificationSupabaseManager.swift in Sources */,
+				87AE4D9530E45F9400B52DC2 /* TicketPhotoArchiveManager.swift in Sources */,
 				875167AB2FAD689800E8B528 /* RootView.swift in Sources */,
 				875167AC2FAD689800E8B528 /* SetupView.swift in Sources */,
 				8724F9CA30660AE3003FDB3D /* DriverReminderManager.swift in Sources */,
+				87AE4D9330E45E5500B52DC2 /* PhotoAlbumManager.swift in Sources */,
 				879F500B301EFCFC007C5D1C /* ScaleTicketOCR.swift in Sources */,
 				8771AA90305B953E00331807 /* ManageTrucksView.swift in Sources */,
 				8743D9F9303FBFCC008B5C84 /* LegacyShiftMigrationManager.swift in Sources */,
@@ -472,9 +496,10 @@
 				INFOPLIST_FILE = PickandDrop/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PickandDropSupabase;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Fuel receipt photos are used for operational fuel tracking.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Capture pickup tickets, delivery tickets, and fuel receipts for company records.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Use Face ID to securely sign in to Pick and Drop.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save fuel receipt photos to your photo library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save company ticket and fuel receipt pictures.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Save and organize company ticket and fuel receipt pictures.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
@@ -515,9 +540,10 @@
 				INFOPLIST_FILE = PickandDrop/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = PickandDropSupabase;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Fuel receipt photos are used for operational fuel tracking.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Capture pickup tickets, delivery tickets, and fuel receipts for company records.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Use Face ID to securely sign in to Pick and Drop.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save fuel receipt photos to your photo library.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save company ticket and fuel receipt pictures.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Save and organize company ticket and fuel receipt pictures.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";

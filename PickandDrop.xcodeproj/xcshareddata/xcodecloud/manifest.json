@@ -1,0 +1,9 @@
+{
+  "id" : "9a3dd27a-d2d1-4e06-b461-a12dcd3ab419",
+  "targets" : [
+    {
+      "id" : "865CD338-DA2F-4557-BD0C-0008DFFDCDF8",
+      "name" : "PickandDropLLCSupabase"
+    }
+  ]
+}

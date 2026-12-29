@@ -16,9 +16,6 @@ struct AddFuelView: View {
     @State private var gallons = ""
     @State private var fuelAmount = ""
     
-    @State private var showPumpCamera = false
-    @State private var pumpImage: UIImage?
-    
     @State private var showReceiptCamera = false
     @State private var receiptImage: UIImage?
     
@@ -195,36 +192,6 @@ struct AddFuelView: View {
                             
                             Button {
                                 
-                                showPumpCamera = true
-                                
-                            } label: {
-                                
-                                HStack(spacing: 12) {
-                                    
-                                    Image(systemName: "fuelpump.fill")
-                                    
-                                    Text(
-                                        pumpImage == nil
-                                        ? "Take Pump Photo"
-                                        : "Pump Photo Added"
-                                    )
-                                    .fontWeight(.bold)
-                                }
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(
-                                    pumpImage == nil
-                                    ? Color.blue
-                                    : Color.green
-                                )
-                                .clipShape(
-                                    RoundedRectangle(cornerRadius: 22)
-                                )
-                            }
-                            
-                            Button {
-                                
                                 showReceiptCamera = true
                                 
                             } label: {
@@ -292,7 +259,6 @@ struct AddFuelView: View {
                             (Double(odometerMiles) ?? 0) <= 0 ||
                             (Double(gallons) ?? 0) <= 0 ||
                             (Double(fuelAmount) ?? 0) <= 0 ||
-                            pumpImage == nil ||
                             receiptImage == nil
                         )
 
@@ -339,12 +305,6 @@ struct AddFuelView: View {
                     }
                 }
             }
-        }
-        .sheet(isPresented: $showPumpCamera) {
-            
-            CameraPicker(
-                image: $pumpImage
-            )
         }
         .sheet(
             isPresented: $showReceiptCamera,
@@ -486,11 +446,7 @@ struct AddFuelView: View {
                 Double(fuelAmount),
             amountValue > 0,
             
-                let capturedPumpImage =
-                pumpImage,
-            
-                let capturedReceiptImage =
-                receiptImage
+                let capturedReceiptImage = receiptImage
         else {
             
             isSavingFuel = false
@@ -498,120 +454,82 @@ struct AddFuelView: View {
         }
         
         Task {
-            
+
             defer {
                 Task { @MainActor in
                     isSavingFuel = false
                 }
             }
-            
-            let pumpPhotoPath =
-            await FuelReceiptStorageManager.shared
-                .uploadReceipt(
-                    image: capturedPumpImage,
-                    driverName:
-                        driver.name
-                )
-            
-            guard let pumpPhotoPath else {
-                
-                print(
-                    "❌ Pump photo upload failed"
-                )
-                
-                return
-            }
-            
+
             let receiptPath =
-            await FuelReceiptStorageManager.shared
-                .uploadReceipt(
-                    image: capturedReceiptImage,
-                    driverName:
-                        driver.name
-                )
-            
-            guard let receiptPath else {
-                
-                print(
-                    "❌ Fuel receipt upload failed"
-                )
-                
-                return
-            }
-            
-            let fuelDriverName =
-            cloudDrivers.first {
-                $0.truck_number ==
-                selectedTruckNumber
-            }?.name
-            ?? driver.name
-            
-            let saved =
-            await FuelSupabaseManager.shared
-                .addFuel(
-                    driverName:
-                        fuelDriverName,
-                    truckNumber:
-                        selectedTruckNumber,
-                    odometerMiles:
-                        odometerValue,
-                    gallons:
-                        gallonsValue,
-                    amount:
-                        amountValue,
-                    pumpPhotoPath:
-                        pumpPhotoPath,
-                    receiptPath:
-                        receiptPath
-                )
-            
-            guard saved else {
-                
-                print(
-                    "❌ Fuel was not saved — keeping screen open"
-                )
-                
-                return
-            }
-            
-            if let shift = activeShift {
-                
-                shift.fuelTotal +=
-                amountValue
-                
-                do {
-                    
-                    try context.save()
-                    
-                    print(
-                        "✅ Shift fuel total updated"
+                await FuelReceiptStorageManager.shared
+                    .uploadReceipt(
+                        image: capturedReceiptImage,
+                        driverName: driver.name
                     )
-                    
+
+            guard let receiptPath else {
+
+                print("❌ Fuel receipt upload failed")
+                return
+            }
+
+            let fuelDriverName =
+                cloudDrivers.first {
+                    $0.truck_number == selectedTruckNumber
+                }?.name ?? driver.name
+
+            let saved =
+                await FuelSupabaseManager.shared
+                    .addFuel(
+                        driverName: fuelDriverName,
+                        truckNumber: selectedTruckNumber,
+                        odometerMiles: odometerValue,
+                        gallons: gallonsValue,
+                        amount: amountValue,
+                        pumpPhotoPath: nil,
+                        receiptPath: receiptPath
+                    )
+
+            guard saved else {
+
+                print("❌ Fuel was not saved — keeping screen open")
+                return
+            }
+
+            if let shift = activeShift {
+
+                shift.fuelTotal += amountValue
+
+                do {
+
+                    try context.save()
+
+                    print("✅ Shift fuel total updated")
+
                 } catch {
-                    
+
                     print(
                         "❌ Shift fuel total save failed:",
                         error
                     )
                 }
             }
-            
+
             sendAdminNotification(
-                type:
-                    "Fuel Added",
+                type: "Fuel Added",
                 message:
                     "\(driver.name) added \(String(format: "%.2f", gallonsValue)) gallons to Truck \(selectedTruckNumber) • $\(String(format: "%.2f", amountValue))"
             )
-            
+
             await MainActor.run {
-                
+
                 odometerMiles = ""
                 gallons = ""
                 fuelAmount = ""
-                
-                pumpImage = nil
+
                 receiptImage = nil
-                
+
                 dismiss()
             }
         }

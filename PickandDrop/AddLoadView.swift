@@ -12,11 +12,13 @@ struct AddLoadView: View {
     @StateObject private var notificationManager = NotificationSyncManager()
     @State private var settings: SupabaseCompanySettings?
     @State private var supabaseShifts: [SupabaseShift] = []
-
+    
     @State private var pickupTicket = ""
     @State private var pickupTons = ""
     
     @State private var ticketImage: UIImage?
+    @State private var savedPickupImage: UIImage?
+    @State private var uploadedPickupPhotoPath: String?
     @State private var showTicketCamera = false
     @State private var isScanningTicket = false
     @State private var scanError = ""
@@ -67,7 +69,7 @@ struct AddLoadView: View {
             $0.name == selectedDropoffLocation
         }
     }
-
+    
     private var isPerLoadRoute: Bool {
         selectedDropoff?.billing_type == "per_load"
     }
@@ -81,26 +83,26 @@ struct AddLoadView: View {
         if !selectedPickupLocation.isEmpty {
             return selectedPickupLocation
         }
-
+        
         return activeShift?.pickup_location
-            ?? settings?.pickup_company_name
-            ?? "Pickup"
+        ?? settings?.pickup_company_name
+        ?? "Pickup"
     }
-
+    
     private var currentDropoffName: String {
         if !selectedDropoffLocation.isEmpty {
             return selectedDropoffLocation
         }
-
+        
         return activeShift?.dropoff_location
-            ?? settings?.dropoff_company_name
-            ?? "Dropoff"
+        ?? settings?.dropoff_company_name
+        ?? "Dropoff"
     }
     
     var body: some View {
-
+        
         ZStack {
-
+            
             LinearGradient(
                 colors: [
                     Color(red: 0.08, green: 0.11, blue: 0.18),
@@ -111,57 +113,57 @@ struct AddLoadView: View {
                 endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
-
+            
             ScrollView {
-
+                
                 VStack(spacing: 28) {
-
+                    
                     Spacer(minLength: 20)
-
+                    
                     VStack(spacing: 18) {
-
+                        
                         ZStack {
-
+                            
                             Circle()
                                 .fill(.blue.opacity(0.15))
                                 .frame(width: 120, height: 120)
-
+                            
                             Image(systemName: "shippingbox.fill")
                                 .font(.system(size: 58))
                                 .foregroundStyle(.blue)
                         }
-
+                        
                         Text("Add Load")
                             .font(.system(size: 38, weight: .bold))
                             .foregroundStyle(.white)
                         
                         Text("\(currentPickupName) → \(currentDropoffName)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(.blue.opacity(0.15))
-                        .foregroundStyle(.blue)
-                        .clipShape(Capsule())
-
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(.blue.opacity(0.15))
+                            .foregroundStyle(.blue)
+                            .clipShape(Capsule())
+                        
                         Text(driver.name)
                             .foregroundStyle(.white.opacity(0.7))
-
+                        
                         Text("Truck \(currentTruckNumber)")
                             .foregroundStyle(.white.opacity(0.5))
                     }
-
+                    
                     if activeShift == nil {
-
+                        
                         VStack(spacing: 14) {
-
+                            
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.largeTitle)
                                 .foregroundStyle(.red)
-
+                            
                             Text("No Active Shift")
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
-
+                            
                             Text("Start your day before adding loads.")
                                 .foregroundStyle(.white.opacity(0.7))
                         }
@@ -170,11 +172,11 @@ struct AddLoadView: View {
                         .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 30))
                         .padding(.horizontal)
-
+                        
                     } else {
-
+                        
                         VStack(spacing: 22) {
-
+                            
                             VStack(alignment: .leading, spacing: 8) {
                                 VStack(alignment: .leading, spacing: 12) {
                                     
@@ -250,12 +252,12 @@ struct AddLoadView: View {
                                     }
                                 }
                                 .buttonStyle(.borderedProminent)
-                                .disabled(isScanningTicket)
-
+                                .disabled(isScanningTicket || isSaving)
+                                
                                 Text("\(currentPickupName) Ticket Number (Optional)")
                                     .font(.caption.bold())
                                     .foregroundStyle(.white.opacity(0.7))
-
+                                
                                 TextField(
                                     "Optional - enter later",
                                     text: $pickupTicket
@@ -266,13 +268,13 @@ struct AddLoadView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 18))
                                 .foregroundStyle(.white)
                             }
-
+                            
                             VStack(alignment: .leading, spacing: 8) {
-
+                                
                                 Text("\(currentPickupName) Tons")
                                     .font(.caption.bold())
                                     .foregroundStyle(.white.opacity(0.7))
-
+                                
                                 TextField(
                                     "Enter Tons",
                                     text: $pickupTons
@@ -283,17 +285,17 @@ struct AddLoadView: View {
                                 .background(.white.opacity(0.08))
                                 .clipShape(RoundedRectangle(cornerRadius: 18))
                                 .foregroundStyle(.white)
-
+                                
                                 if !pickupTons.isEmpty &&
                                     Double(pickupTons) == nil {
-
+                                    
                                     HStack {
-
+                                        
                                         Image(
                                             systemName:
                                                 "exclamationmark.circle.fill"
                                         )
-
+                                        
                                         Text(
                                             "Enter a valid number for tons"
                                         )
@@ -311,7 +313,7 @@ struct AddLoadView: View {
                         .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 30))
                         .padding(.horizontal)
-
+                        
                         Button {
                             Task {
                                 await saveLoad()
@@ -342,10 +344,11 @@ struct AddLoadView: View {
                         .disabled(
                             !isValidLoad ||
                             activeShift == nil ||
-                            isSaving
+                            isSaving ||
+                            isScanningTicket
                         )
                     }
-
+                    
                     Spacer(minLength: 40)
                 }
                 .padding()
@@ -355,64 +358,64 @@ struct AddLoadView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .onAppear {
             Task {
-
+                
                 async let loadedSettings =
-                    CompanySupabaseManager.shared
-                        .fetchCompanySettings()
-
+                CompanySupabaseManager.shared
+                    .fetchCompanySettings()
+                
                 async let loadedLocations =
-                    LocationSupabaseManager.shared
-                        .fetchLocations()
-
+                LocationSupabaseManager.shared
+                    .fetchLocations()
+                
                 async let loadedDrivers =
-                    DriverSupabaseManager.shared
-                        .fetchDrivers()
+                DriverSupabaseManager.shared
+                    .fetchDrivers()
                 
                 async let loadedShifts =
-                    ShiftSupabaseManager.shared.fetchShifts()
-
+                ShiftSupabaseManager.shared.fetchShifts()
+                
                 let newSettings = await loadedSettings
                 let cloudShifts = await loadedShifts
                 let newLocations = await loadedLocations
                 let cloudDrivers = await loadedDrivers
-
+                
                 await MainActor.run {
-
+                    
                     settings = newSettings
                     locations = newLocations
                     supabaseShifts = cloudShifts
-
+                    
                     supabaseDriver = cloudDrivers.first {
                         $0.name == driver.name
                     }
-
+                    
                     if let shift = activeShift {
-
+                        
                         selectedPickupLocation =
-                            shift.pickup_location ?? ""
-
+                        shift.pickup_location ?? ""
+                        
                         selectedDropoffLocation =
-                            shift.dropoff_location ?? ""
+                        shift.dropoff_location ?? ""
                     }
-
+                    
                     if selectedPickupLocation.isEmpty {
                         selectedPickupLocation =
-                            newLocations.first {
-                                $0.location_type == "pickup" ||
-                                $0.location_type == "both"
-                            }?.name
-                            ?? newSettings?.pickup_company_name
-                            ?? ""
+                        newLocations.first {
+                            $0.location_type == "pickup" ||
+                            $0.location_type == "both"
+                        }?.name
+                        ?? newSettings?.pickup_company_name
+                        ?? ""
                     }
-
+                    
                     if selectedDropoffLocation.isEmpty {
                         selectedDropoffLocation =
-                            newLocations.first {
-                                $0.location_type == "dropoff" ||
-                                $0.location_type == "both"
-                            }?.name
-                            ?? newSettings?.dropoff_company_name
-                            ?? ""
+                        newLocations.first {
+                            $0.location_type == "dropoff" ||
+                            $0.location_type == "both"
+                        }?.name
+                        ?? newSettings?.dropoff_company_name
+                        ?? ""
                     }
                 }
             }
@@ -466,13 +469,13 @@ struct AddLoadView: View {
     }
     
     private func isShiftToday(_ shift: SupabaseShift) -> Bool {
-
+        
         let formatter = ISO8601DateFormatter()
-
+        
         guard let date = formatter.date(from: shift.started_at) else {
             return false
         }
-
+        
         return Calendar.current.isDateInToday(date)
     }
     
@@ -486,6 +489,9 @@ struct AddLoadView: View {
         }
         
         isScanningTicket = true
+        
+        savedPickupImage = image
+        uploadedPickupPhotoPath = nil
         
         defer {
             isScanningTicket = false
@@ -503,7 +509,7 @@ struct AddLoadView: View {
             guard
                 !result.pickupTicket.isEmpty ||
                     !result.pickupTons.isEmpty
-            else {
+                    else {
                 
                 scanError =
                 "The BRC ticket was recognized, but the ticket number and tons could not be read. Try taking the picture again."
@@ -528,7 +534,7 @@ struct AddLoadView: View {
             Tons: \(result.pickupTons.isEmpty ? "Not Read" : result.pickupTons)
             Truck: \(result.truckNumber.isEmpty ? currentTruckNumber : result.truckNumber)
             """
-
+            
             showScanResult = true
             
             print("✅ BRC ticket scanned")
@@ -566,7 +572,7 @@ struct AddLoadView: View {
             message: message,
             loadTicket: ticket
         )
-
+        
         notificationManager.sendNotification(note)
     }
     
@@ -593,45 +599,45 @@ struct AddLoadView: View {
         )
         
         if !cleanTicket.isEmpty {
-
+            
             let encodedTicket =
-                cleanTicket.addingPercentEncoding(
-                    withAllowedCharacters: .urlQueryAllowed
-                ) ?? cleanTicket
-
+            cleanTicket.addingPercentEncoding(
+                withAllowedCharacters: .urlQueryAllowed
+            ) ?? cleanTicket
+            
             do {
-
+                
                 let data =
-                    try await SupabaseRESTManager.shared.request(
-                        table: "pickdrop_loads",
-                        query:
-                            "?select=id,driver_name&pickup_ticket_number=eq.\(encodedTicket)&limit=1"
-                    )
-
+                try await SupabaseRESTManager.shared.request(
+                    table: "pickdrop_loads",
+                    query:
+                        "?select=id,driver_name&pickup_ticket_number=eq.\(encodedTicket)&limit=1"
+                )
+                
                 let existing =
-                    try JSONSerialization.jsonObject(
-                        with: data
-                    ) as? [[String: Any]]
-
+                try JSONSerialization.jsonObject(
+                    with: data
+                ) as? [[String: Any]]
+                
                 if let match = existing?.first {
-
+                    
                     let existingDriver =
-                        match["driver_name"] as? String
-                        ?? "another driver"
-
+                    match["driver_name"] as? String
+                    ?? "another driver"
+                    
                     await MainActor.run {
-
+                        
                         duplicateTicketMessage =
-                            "Pickup ticket \(cleanTicket) has already been used by \(existingDriver). Please check the ticket number before saving."
-
+                        "Pickup ticket \(cleanTicket) has already been used by \(existingDriver). Please check the ticket number before saving."
+                        
                         showDuplicateTicketAlert = true
                     }
-
+                    
                     return
                 }
-
+                
             } catch {
-
+                
                 print(
                     "⚠️ Duplicate ticket lookup failed:",
                     error
@@ -651,7 +657,7 @@ struct AddLoadView: View {
         guard
             !selectedPickupLocation.isEmpty,
             !selectedDropoffLocation.isEmpty
-        else {
+                else {
             print("❌ Load route missing")
             return
         }
@@ -667,7 +673,7 @@ struct AddLoadView: View {
         
         guard let tonsValue = Double(pickupTons),
               tonsValue > 0
-        else {
+                else {
             print("❌ Valid pickup tons required")
             return
         }
@@ -706,6 +712,31 @@ struct AddLoadView: View {
             ratePerHour = 0
         }
         
+        if let image = savedPickupImage,
+           uploadedPickupPhotoPath == nil {
+            
+            do {
+                
+                uploadedPickupPhotoPath =
+                try await TicketPhotoStorageManager.shared
+                    .uploadTicket(
+                        image: image,
+                        type: .pickup
+                    )
+                
+            } catch {
+                
+                scanError =
+                "Unable to upload pickup picture. " +
+                "Please try saving again.\n\n" +
+                error.localizedDescription
+                
+                showScanError = true
+                
+                return
+            }
+        }
+        
         let saved =
         await LoadSupabaseManager.shared.addLoad(
             driverName: driver.name,
@@ -736,7 +767,10 @@ struct AddLoadView: View {
                 ratePerLoad,
             
             ratePerHour:
-                ratePerHour
+                ratePerHour,
+            
+            pickupPhotoPath:
+                uploadedPickupPhotoPath
         )
         
         guard saved else {
@@ -773,23 +807,23 @@ struct AddLoadView: View {
         
         // ✅ Send admin notification to Supabase
         let notificationMessage: String
-
+        
         if billingType == "per_load" {
-
+            
             notificationMessage =
-                "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
-
+            "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
+            
         } else if billingType == "per_hour" {
-
+            
             notificationMessage =
-                    "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
-
+            "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
+            
         } else {
-
+            
             notificationMessage =
-                "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
+            "\(driver.name) picked up \(selectedPickupLocation) → \(selectedDropoffLocation) • \(displayTicket) • \(tonsValue) tons"
         }
-
+        
         sendAdminNotification(
             type: "Load Added",
             message: notificationMessage,
@@ -813,6 +847,8 @@ struct AddLoadView: View {
             
             pickupTicket = ""
             pickupTons = ""
+            savedPickupImage = nil
+            uploadedPickupPhotoPath = nil
             
             showPickupSaved = true
         }

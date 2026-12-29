@@ -1,124 +1,103 @@
-//
-//  FuelReceiptManager.swift
-//  PickandDrop
-//
-//  Created by Ronald Thayer Jr on 6/6/26.
-//
 import Foundation
 import UIKit
 import Photos
 
+@MainActor
 final class FuelReceiptManager {
 
     static let shared = FuelReceiptManager()
 
     private init() {}
 
+    private var isExporting = false
+
+    @discardableResult
     func saveAllReceiptsToPhotos(
         fuelEntries: [SupabaseFuel]
-    ) async {
+    ) async -> PhotoExportResult {
+
+        var result = PhotoExportResult()
+
+        guard !isExporting else {
+            result.recordFailure(
+                "Fuel export already in progress."
+            )
+            return result
+        }
+
+        isExporting = true
+
+        defer {
+            isExporting = false
+        }
 
         for entry in fuelEntries {
 
-            guard let path = entry.receipt_path else { continue }
-
-            let encodedPath =
-                path.addingPercentEncoding(
-                    withAllowedCharacters: .urlPathAllowed
-                ) ?? path
-
-            let urlString =
-                "\(SupabaseConfig.projectURL)/storage/v1/object/fuel-receipts/\(encodedPath)"
-
-            guard let url = URL(string: urlString) else { continue }
-
-            var request = URLRequest(url: url)
-
-            request.setValue(
-                SupabaseConfig.anonKey,
-                forHTTPHeaderField: "apikey"
-            )
-
-            request.setValue(
-                "Bearer \(SupabaseConfig.anonKey)",
-                forHTTPHeaderField: "Authorization"
-            )
+            guard let path = entry.receipt_path,
+                  !path.isEmpty
+            else {
+                continue
+            }
 
             do {
-                let (data, response) = try await URLSession.shared.data(for: request)
 
-                if let http = response as? HTTPURLResponse {
-                    print("📸 Download receipt status:", http.statusCode)
+                let data =
+                    try await FuelReceiptStorageManager.shared
+                        .downloadReceipt(path: path)
+
+                guard let image = UIImage(data: data)
+                else {
+                    result.recordFailure(
+                        "Invalid fuel receipt: \(path)"
+                    )
+                    continue
                 }
 
-                guard let image = UIImage(data: data) else { continue }
-
-                try await PHPhotoLibrary.shared().performChanges {
-                    PHAssetChangeRequest.creationRequestForAsset(from: image)
-                }
-
-                let deleted =
-                    await deleteReceiptFromSupabase(path: path)
-
-                if deleted {
-                    await FuelSupabaseManager.shared.markReceiptSaved(
-                        fuelID: entry.id
+                let assetID =
+                    try await PhotoAlbumManager.shared.save(
+                        image: image,
+                        to: .fuelReceipts,
+                        sourcePath: path
                     )
 
-                    print("✅ Saved and deleted:", path)
-                } else {
-                    print("✅ Saved to Photos, delete failed:", path)
-                }
+                result.recordSuccess()
+
+                print("✅ Fuel receipt verified:", path)
+                print("📸 Asset identifier:", assetID)
+                print("🔒 TEST MODE: Supabase picture retained")
 
             } catch {
-                print("❌ Failed receipt:", path, error)
+
+                result.recordFailure(
+                    "\(path): \(error.localizedDescription)"
+                )
+
+                print(
+                    "❌ Fuel receipt export failed:",
+                    path,
+                    error
+                )
             }
         }
+
+        print("========== FUEL EXPORT ==========")
+        print("Total:", result.total)
+        print("Verified:", result.verified)
+        print("Failed:", result.failed)
+        print("=================================")
+
+        return result
     }
 
-    func deleteReceiptFromSupabase(path: String) async -> Bool {
+    func deleteReceiptFromSupabase(
+        path: String
+    ) async -> Bool {
 
-        let encodedPath =
-            path.addingPercentEncoding(
-                withAllowedCharacters: .urlPathAllowed
-            ) ?? path
-
-        let urlString =
-            "\(SupabaseConfig.projectURL)/storage/v1/object/fuel-receipts/\(encodedPath)"
-
-        guard let url = URL(string: urlString) else { return false }
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "DELETE"
-
-        request.setValue(
-            SupabaseConfig.anonKey,
-            forHTTPHeaderField: "apikey"
+        print(
+            "🔒 Cloud deletion temporarily disabled:",
+            path
         )
 
-        request.setValue(
-            "Bearer \(SupabaseConfig.anonKey)",
-            forHTTPHeaderField: "Authorization"
-        )
-
-        do {
-            let (data, response) =
-                try await URLSession.shared.data(for: request)
-
-            if let text = String(data: data, encoding: .utf8) {
-                print("🗑 Delete response:", text)
-            }
-
-            if let http = response as? HTTPURLResponse {
-                print("🗑 Delete status:", http.statusCode)
-                return (200...299).contains(http.statusCode)
-            }
-
-            return false
-
-        } catch {
-            print("❌ Delete receipt failed:", error)
-            return false
-        }
+        return false
     }
 }

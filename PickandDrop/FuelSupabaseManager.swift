@@ -12,6 +12,24 @@ final class FuelSupabaseManager {
     static let shared = FuelSupabaseManager()
 
     private init() {}
+    
+    func fetchFuelForCloseWeek() async throws -> [SupabaseFuel] {
+
+        try await SupabaseRESTManager.shared.fetchAllPages(
+            table: "pickdrop_fuel",
+            filters: "&is_archived=eq.false",
+            as: SupabaseFuel.self
+        )
+    }
+    
+    func fetchFuelForPhotoExport() async throws -> [SupabaseFuel] {
+
+        try await SupabaseRESTManager.shared.fetchAllPages(
+            table: "pickdrop_fuel",
+            filters: "&receipt_path=not.is.null",
+            as: SupabaseFuel.self
+        )
+    }
 
     func addFuel(
         driverName: String,
@@ -19,7 +37,7 @@ final class FuelSupabaseManager {
         odometerMiles: Double,
         gallons: Double,
         amount: Double,
-        pumpPhotoPath: String,
+        pumpPhotoPath: String?,
         receiptPath: String
     ) async -> Bool {
         
@@ -49,7 +67,7 @@ final class FuelSupabaseManager {
                 pricePerGallon,
             
             "pump_photo_path":
-                pumpPhotoPath,
+                (pumpPhotoPath as Any?) ?? NSNull(),
             
             "receipt_path":
                 receiptPath
@@ -209,6 +227,85 @@ final class FuelSupabaseManager {
         }
     }
     
+    @MainActor
+    func confirmReceiptExport(
+        fuelID: UUID,
+        path: String
+    ) async -> Bool {
+
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-_.")
+
+        guard let encodedPath =
+            path.addingPercentEncoding(
+                withAllowedCharacters: allowed
+            )
+        else {
+            return false
+        }
+
+        let body: [String: Any] = [
+            "receipt_saved_by_admin": true,
+            "receipt_saved_at":
+                ISO8601DateFormatter().string(from: Date())
+        ]
+
+        do {
+
+            let data = try JSONSerialization.data(
+                withJSONObject: body
+            )
+
+            let response =
+                try await SupabaseRESTManager.shared.request(
+                    table: "pickdrop_fuel",
+                    method: "PATCH",
+                    query:
+                        "?id=eq.\(fuelID.uuidString)" +
+                        "&receipt_path=eq.\(encodedPath)",
+                    body: data
+                )
+
+            guard let rows =
+                try JSONSerialization.jsonObject(
+                    with: response
+                ) as? [[String: Any]],
+
+                rows.count == 1,
+
+                let row = rows.first,
+
+                let returnedID = row["id"] as? String,
+
+                UUID(uuidString: returnedID) == fuelID,
+
+                row["receipt_path"] as? String == path,
+
+                row["receipt_saved_by_admin"] as? Bool == true,
+
+                let savedAt = row["receipt_saved_at"] as? String,
+
+                !savedAt.isEmpty
+
+            else {
+
+                print("❌ Fuel export update not confirmed")
+
+                return false
+            }
+
+            print("✅ Fuel receipt export confirmed")
+
+            return true
+
+        } catch {
+
+            print("❌ Fuel export confirmation failed:", error)
+
+            return false
+        }
+    }
+    
     func markReceiptSaved(
         fuelID: UUID
     ) async {
@@ -276,6 +373,56 @@ final class FuelSupabaseManager {
             print("❌ Failed loading all fuel:", error)
             return []
         }
+    }
+    
+    @MainActor
+    func archiveVerifiedFuel(
+        entry: SupabaseFuel
+    ) async throws {
+
+        let body: [String: Any] = [
+            "is_archived": true
+        ]
+
+        let data = try JSONSerialization.data(
+            withJSONObject: body
+        )
+        
+        let receiptFilter = try photoPathFilter(
+            column: "receipt_path",
+            path: entry.receipt_path
+        )
+
+        let response =
+            try await SupabaseRESTManager.shared.request(
+                table: "pickdrop_fuel",
+                method: "PATCH",
+                query:
+                    "?id=eq.\(entry.id.uuidString)" +
+                    "&is_archived=eq.false" +
+                    receiptFilter,
+                body: data
+            )
+
+        struct ArchiveConfirmation: Decodable {
+            let id: UUID
+            let is_archived: Bool
+        }
+
+        let rows = try JSONDecoder()
+            .decode([ArchiveConfirmation].self, from: response)
+
+        guard rows.count == 1,
+              let updated = rows.first,
+              updated.id == entry.id,
+              updated.is_archived == true
+        else {
+            throw SupabaseAuthError.server(
+                "Unable to confirm archived fuel: \(entry.id)"
+            )
+        }
+
+        print("✅ Fuel archive verified:", entry.id)
     }
     
     func archiveAllFuel() async {

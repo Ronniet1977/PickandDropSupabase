@@ -21,6 +21,9 @@ struct PickupDeliveryView: View {
     @State private var supabaseDriver: SupabaseDriver?
     
     @State private var ticketImage: UIImage?
+    @State private var savedDeliveryImage: UIImage?
+    @State private var uploadedDeliveryPhotoPath: String?
+    @State private var isSavingDelivery = false
     @State private var showTicketCamera = false
     @State private var isScanningTicket = false
     @State private var scanError = ""
@@ -211,6 +214,10 @@ struct PickupDeliveryView: View {
                                     
                                     deliveryTicket = ""
                                     deliveryTons = ""
+
+                                    ticketImage = nil
+                                    savedDeliveryImage = nil
+                                    uploadedDeliveryPhotoPath = nil
                                     
                                     selectedDeliveryLocation =
                                     load.dropoff_location
@@ -375,7 +382,7 @@ struct PickupDeliveryView: View {
                                     }
                                     .buttonStyle(.borderedProminent)
                                     .tint(.green)
-                                    .disabled(isScanningTicket)
+                                    .disabled(isScanningTicket || isSavingDelivery)
                                     
                                 } else if dropoffName == "Silt Absorbant" {
                                     
@@ -401,7 +408,7 @@ struct PickupDeliveryView: View {
                                     }
                                     .buttonStyle(.borderedProminent)
                                     .tint(.green)
-                                    .disabled(isScanningTicket)
+                                    .disabled(isScanningTicket || isSavingDelivery)
 
                                 } else if dropoffName == "Chase" {
 
@@ -427,7 +434,7 @@ struct PickupDeliveryView: View {
                                     }
                                     .buttonStyle(.borderedProminent)
                                     .tint(.green)
-                                    .disabled(isScanningTicket)
+                                    .disabled(isScanningTicket || isSavingDelivery)
 
                                 } else {
 
@@ -492,24 +499,22 @@ struct PickupDeliveryView: View {
 
                             HStack {
 
-                                Image(systemName: "checkmark.circle.fill")
+                                if isSavingDelivery {
 
-                                Text("Complete Delivery")
-                                    .fontWeight(.bold)
+                                    ProgressView()
+                                        .tint(.white)
+
+                                    Text("Saving Delivery...")
+                                        .fontWeight(.bold)
+
+                                } else {
+
+                                    Image(systemName: "checkmark.circle.fill")
+
+                                    Text("Complete Delivery")
+                                        .fontWeight(.bold)
+                                }
                             }
-                            .disabled(
-                                deliveryTicket
-                                    .trimmingCharacters(
-                                        in: .whitespacesAndNewlines
-                                    )
-                                    .isEmpty ||
-                                (
-                                    selectedDeliveryLocation != "Chase" &&
-                                    (load.dropoff_location ?? "") != "Chase" &&
-                                    (Double(deliveryTons) ?? 0) <= 0
-                                ) ||
-                                isScanningTicket
-                            )
                             .font(.title3)
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
@@ -517,6 +522,19 @@ struct PickupDeliveryView: View {
                             .background(.green.gradient)
                             .clipShape(RoundedRectangle(cornerRadius: 24))
                         }
+                        .disabled(
+                            deliveryTicket
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                                .isEmpty ||
+                            (
+                                selectedDeliveryLocation != "Chase" &&
+                                (load.dropoff_location ?? "") != "Chase" &&
+                                (Double(deliveryTons) ?? 0) <= 0
+                            ) ||
+                            isScanningTicket ||
+                            isSavingDelivery ||
+                            showDeliverySaved
+                        )
                         .padding(.horizontal)
 
                         Spacer()
@@ -531,8 +549,12 @@ struct PickupDeliveryView: View {
                             selectedLoad = nil
                         }
                         .foregroundStyle(.white)
+                        .disabled(isSavingDelivery || isScanningTicket)
                     }
                 }
+                .interactiveDismissDisabled(
+                    isSavingDelivery || isScanningTicket
+                )
                 .sheet(isPresented: $showTicketCamera) {
                     CameraPicker(image: $ticketImage)
                 }
@@ -600,7 +622,10 @@ struct PickupDeliveryView: View {
         }
         
         isScanningTicket = true
-        
+
+        savedDeliveryImage = image
+        uploadedDeliveryPhotoPath = nil
+
         defer {
             isScanningTicket = false
             ticketImage = nil
@@ -742,9 +767,22 @@ struct PickupDeliveryView: View {
         notificationManager.sendNotification(note)
     }
     
+    @MainActor
     func completeDelivery(
         _ load: SupabaseLoad
     ) async {
+
+        guard !isSavingDelivery,
+              !isScanningTicket,
+              !showDeliverySaved else {
+            return
+        }
+
+        isSavingDelivery = true
+
+        defer {
+            isSavingDelivery = false
+        }
         
         let cleanTicket =
         deliveryTicket
@@ -835,17 +873,40 @@ struct PickupDeliveryView: View {
             tonsValue = parsedTons
         }
         
+        if let image = savedDeliveryImage,
+           uploadedDeliveryPhotoPath == nil {
+
+            do {
+
+                uploadedDeliveryPhotoPath =
+                    try await TicketPhotoStorageManager.shared
+                        .uploadTicket(
+                            image: image,
+                            type: .delivery
+                        )
+
+            } catch {
+
+                scanError =
+                    "Unable to upload delivery picture. " +
+                    "Please try saving again.\n\n" +
+                    error.localizedDescription
+
+                showScanError = true
+
+                return
+            }
+        }
+        
         let saved =
-        await LoadSupabaseManager.shared
-            .deliverLoad(
-                loadID: load.id,
-                dropoffLocation:
-                    dropoffName,
-                deliveryTicketNumber:
-                    cleanTicket,
-                deliveryTons:
-                    tonsValue
-            )
+            await LoadSupabaseManager.shared
+                .deliverLoad(
+                    loadID: load.id,
+                    dropoffLocation: dropoffName,
+                    deliveryTicketNumber: cleanTicket,
+                    deliveryTons: tonsValue,
+                    deliveryPhotoPath: uploadedDeliveryPhotoPath
+                )
         
         guard saved else {
             print("❌ Delivery was not saved")
@@ -893,7 +954,10 @@ struct PickupDeliveryView: View {
             
             deliveryTicket = ""
             deliveryTons = ""
-            
+
+            savedDeliveryImage = nil
+            uploadedDeliveryPhotoPath = nil
+
             showDeliverySaved = true
         }
     }

@@ -18,6 +18,13 @@ struct CompletedLoadsReportView: View {
     
     @State private var selectedMonth = 0
     @State private var isLoading = true
+    @State private var selectedTicketPhoto: TicketPhotoSelection?
+
+    private struct TicketPhotoSelection: Identifiable {
+        let id = UUID()
+        let path: String
+        let title: String
+    }
     
     private let calendar = Calendar.current
     
@@ -357,6 +364,29 @@ struct CompletedLoadsReportView: View {
             }
         }
         .navigationTitle("Completed Loads")
+        .sheet(item: $selectedTicketPhoto) { photo in
+
+            NavigationStack {
+
+                ScrollView {
+
+                    TicketStorageImage(path: photo.path)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                }
+                .navigationTitle(photo.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+
+                    ToolbarItem(placement: .confirmationAction) {
+
+                        Button("Done") {
+                            selectedTicketPhoto = nil
+                        }
+                    }
+                }
+            }
+        }
         .task {
             await loadData()
         }
@@ -473,6 +503,68 @@ struct CompletedLoadsReportView: View {
                     "\(dropoffName(for: load)) Ticket #\(deliveryTicket)"
                 )
                 .font(.subheadline)
+            }
+            
+            if let path = load.pickup_photo_path,
+               !path.isEmpty {
+
+                Button {
+
+                    selectedTicketPhoto = TicketPhotoSelection(
+                        path: path,
+                        title: "\(pickupName(for: load)) Pickup Ticket"
+                    )
+
+                } label: {
+
+                    Label(
+                        "View Pickup Ticket Photo",
+                        systemImage: "photo.fill"
+                    )
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.blue)
+                }
+                .buttonStyle(.borderless)
+
+            } else if load.pickup_photo_saved_at != nil {
+
+                Label(
+                    "Pickup Photo Saved to Photos",
+                    systemImage: "checkmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(.green)
+            }
+
+            if let path = load.delivery_photo_path,
+               !path.isEmpty {
+
+                Button {
+
+                    selectedTicketPhoto = TicketPhotoSelection(
+                        path: path,
+                        title: "\(dropoffName(for: load)) Delivery Ticket"
+                    )
+
+                } label: {
+
+                    Label(
+                        "View Delivery Ticket Photo",
+                        systemImage: "photo.fill"
+                    )
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.orange)
+                }
+                .buttonStyle(.borderless)
+
+            } else if load.delivery_photo_saved_at != nil {
+
+                Label(
+                    "Delivery Photo Saved to Photos",
+                    systemImage: "checkmark.circle.fill"
+                )
+                .font(.caption)
+                .foregroundStyle(.green)
             }
             
             Text(

@@ -19,6 +19,11 @@ struct ReportsView: View {
     @State private var showInvoiceDropoffPicker = false
     @State private var invoiceIsArchived = false
     @State private var invoiceDropoffs: [String] = []
+    @State private var isExportingTickets = false
+    @State private var isExportingFuel = false
+    @State private var isClosingWeek = false
+    @State private var showExportResult = false
+    @State private var exportResultMessage = ""
     
     var body: some View {
         NavigationStack {
@@ -112,16 +117,139 @@ struct ReportsView: View {
                             )
                         }
                         
+                        Button {
+
+                            Task {
+                                isExportingTickets = true
+
+                                defer {
+                                    isExportingTickets = false
+                                }
+
+                                do {
+                                    try await SupabaseRESTManager.shared
+                                        .verifyAdminAccess()
+
+                                    let loads = try await LoadSupabaseManager.shared
+                                        .fetchLoadsForPhotoExport()
+
+                                    let result = await TicketPhotoArchiveManager.shared
+                                        .saveAllTicketsToPhotos(loads: loads)
+
+                                    exportResultMessage = """
+                                    Ticket Photo Export
+
+                                    Photos found: \(result.total)
+                                    Verified: \(result.verified)
+                                    Failed: \(result.failed)
+
+                                    Original cloud pictures retained.
+                                    """
+
+                                } catch {
+                                    exportResultMessage = """
+                                    Ticket export failed.
+
+                                    \(error.localizedDescription)
+                                    """
+                                }
+
+                                showExportResult = true
+                            }
+
+                        } label: {
+
+                            reportCard(
+                                title: isExportingTickets
+                                    ? "Saving Ticket Photos..."
+                                    : "Save Ticket Photos",
+                                subtitle: "Export tickets to Apple Photos",
+                                icon: "photo.on.rectangle.angled",
+                                color: .cyan
+                            )
+                        }
+                        .disabled(
+                            isExportingTickets ||
+                            isExportingFuel ||
+                            isClosingWeek
+                        )
+                        
+                        Button {
+
+                            Task {
+                                isExportingFuel = true
+
+                                defer {
+                                    isExportingFuel = false
+                                }
+
+                                do {
+                                    try await SupabaseRESTManager.shared
+                                        .verifyAdminAccess()
+
+                                    let fuel = try await FuelSupabaseManager.shared
+                                        .fetchFuelForPhotoExport()
+
+                                    let result = await FuelReceiptManager.shared
+                                        .saveAllReceiptsToPhotos(fuelEntries: fuel)
+
+                                    exportResultMessage = """
+                                    Fuel Receipt Export
+
+                                    Receipts found: \(result.total)
+                                    Verified: \(result.verified)
+                                    Failed: \(result.failed)
+
+                                    Original cloud pictures retained.
+                                    """
+
+                                } catch {
+                                    exportResultMessage = """
+                                    Fuel export failed.
+
+                                    \(error.localizedDescription)
+                                    """
+                                }
+
+                                showExportResult = true
+                            }
+
+                        } label: {
+
+                            reportCard(
+                                title: isExportingFuel
+                                    ? "Saving Fuel Receipts..."
+                                    : "Save Fuel Receipt Photos",
+                                subtitle: "Export receipts to Apple Photos",
+                                icon: "photo.on.rectangle",
+                                color: .orange
+                            )
+                        }
+                        .disabled(
+                            isExportingTickets ||
+                            isExportingFuel ||
+                            isClosingWeek
+                        )
+                        
                         Button(role: .destructive) {
                             showCloseWeekAlert = true
                         } label: {
                             reportCard(
-                                title: "Close Week",
-                                subtitle: "Archive & reset week",
+                                title: isClosingWeek
+                                    ? "Closing Week..."
+                                    : "Close Week",
+                                subtitle: isClosingWeek
+                                    ? "Processing weekly records"
+                                    : "Save photos, archive & reset week",
                                 icon: "archivebox.fill",
                                 color: .red
                             )
                         }
+                        .disabled(
+                            isExportingTickets ||
+                            isExportingFuel ||
+                            isClosingWeek
+                        )
                         
                         NavigationLink {
                             DailyTimeTicketView()
@@ -192,7 +320,11 @@ struct ReportsView: View {
                     }
                 }
             } message: {
-                Text("This will archive completed loads and fuel to local CSV files, save receipts to Photos, clear weekly fuel, and reset the dashboard.")
+                Text(
+                    "This will archive completed loads and fuel records " +
+                    "in Supabase and reset the active weekly totals. " +
+                    "Archived records remain available in Reports."
+                )
             }
             .alert(
                 invoiceIsArchived
@@ -251,6 +383,14 @@ struct ReportsView: View {
                         )
                     }
                 }
+            }
+            .alert(
+                "Photo Export Results",
+                isPresented: $showExportResult
+            ) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(exportResultMessage)
             }
             .quickLookPreview($weeklyInvoiceURL)
         }
@@ -442,49 +582,208 @@ struct ReportsView: View {
         }
     }
     
-    func closeWeek() async {
+    @MainActor
+    func displayExportResult(
+        title: String,
+        result: PhotoExportResult
+    ) {
 
-        let loads =
-            await LoadSupabaseManager.shared.fetchLoads()
+        var message = """
+        \(title)
 
-        let fuel =
-            await FuelSupabaseManager.shared.fetchFuel()
+        Total: \(result.total)
+        Verified: \(result.verified)
+        Failed: \(result.failed)
+        """
 
-        let completedLoads =
-            loads.filter {
-                $0.status == "delivered" &&
-                $0.is_archived != true
+        if !result.isSuccessful {
+
+            message += "\n\n⚠️ Export incomplete."
+
+            for failure in result.failures.prefix(3) {
+                message += "\n\(failure)"
             }
 
-        print(
-            "📦 Loads being archived:",
-            completedLoads.count
-        )
+        } else if result.total == 0 {
 
-        print(
-            "⛽ Fuel entries being archived:",
-            fuel.count
-        )
+            message += "\n\nNo photos found."
 
-        // Save receipt photos to the phone.
-        // FuelReceiptManager also removes the receipt
-        // image from Supabase Storage after it saves.
-        await FuelReceiptManager.shared
-            .saveAllReceiptsToPhotos(
-                fuelEntries: fuel
-            )
+        } else {
 
-        // Keep fuel records for Fuel Reports,
-        // but remove them from the active weekly view.
-        await FuelSupabaseManager.shared
-            .archiveAllFuel()
+            message += "\n\n✅ All photos verified."
+        }
 
-        // Keep delivered loads in Supabase history,
-        // but remove them from the active week.
-        await LoadSupabaseManager.shared
-            .archiveDeliveredLoads()
+        message += "\n\nOriginal Supabase photos retained."
 
-        print("✅ Week closed")
+        exportResultMessage = message
+        showExportResult = true
+    }
+    
+    @MainActor
+    func closeWeek() async {
+
+        guard !isClosingWeek,
+              !isExportingTickets,
+              !isExportingFuel
+        else {
+            return
+        }
+
+        isClosingWeek = true
+
+        defer {
+            isClosingWeek = false
+        }
+
+        var archivedLoads = 0
+        var archivedFuel = 0
+
+        do {
+
+            guard let userID =
+                SupabaseAuthManager.shared.currentUserID,
+                SupabaseAuthManager.shared.accessToken != nil
+            else {
+                throw SupabaseAuthError.server(
+                    "An authenticated session is required."
+                )
+            }
+            
+            try await SupabaseRESTManager.shared
+                .verifyAdminAccess()
+
+            // Fetch active weekly records.
+
+            let loads =
+                try await LoadSupabaseManager.shared
+                    .fetchLoadsForCloseWeek()
+
+            let fuel =
+                try await FuelSupabaseManager.shared
+                    .fetchFuelForCloseWeek()
+
+            // Export ticket photos.
+
+            let ticketResult =
+                await TicketPhotoArchiveManager.shared
+                    .saveAllTicketsToPhotos(loads: loads)
+
+            // Export fuel receipts.
+
+            let fuelResult =
+                await FuelReceiptManager.shared
+                    .saveAllReceiptsToPhotos(fuelEntries: fuel)
+
+            // Stop if any photo failed.
+
+            guard ticketResult.isSuccessful,
+                  fuelResult.isSuccessful
+            else {
+
+                exportResultMessage = """
+                ⚠️ Week not closed.
+
+                Ticket photos:
+                Verified: \(ticketResult.verified)
+                Failed: \(ticketResult.failed)
+
+                Fuel receipts:
+                Verified: \(fuelResult.verified)
+                Failed: \(fuelResult.failed)
+
+                No weekly records were archived.
+                Please retry the photo exports.
+                """
+
+                showExportResult = true
+                return
+            }
+            
+            try await SupabaseRESTManager.shared
+                .verifyAdminAccess()
+
+            guard SupabaseAuthManager.shared.currentUserID == userID
+            else {
+                throw SupabaseAuthError.server(
+                    "Login session changed."
+                )
+            }
+
+            // Archive only the processed loads.
+
+            for load in loads {
+
+                guard SupabaseAuthManager.shared.currentUserID
+                        == userID,
+                      SupabaseAuthManager.shared.accessToken != nil
+                else {
+                    throw SupabaseAuthError.server(
+                        "Login session changed."
+                    )
+                }
+
+                try await LoadSupabaseManager.shared
+                    .archiveVerifiedLoad(load: load)
+
+                archivedLoads += 1
+            }
+
+            // Archive only the processed fuel entries.
+
+            for entry in fuel {
+
+                guard SupabaseAuthManager.shared.currentUserID
+                        == userID,
+                      SupabaseAuthManager.shared.accessToken != nil
+                else {
+                    throw SupabaseAuthError.server(
+                        "Login session changed."
+                    )
+                }
+
+                try await FuelSupabaseManager.shared
+                    .archiveVerifiedFuel(entry: entry)
+
+                archivedFuel += 1
+            }
+
+            exportResultMessage = """
+            ✅ Selected weekly records archived.
+
+            Ticket photos verified: \(ticketResult.verified)
+            Fuel receipts verified: \(fuelResult.verified)
+
+            Loads archived: \(archivedLoads)
+            Fuel entries archived: \(archivedFuel)
+
+            Original Supabase photos retained.
+            """
+
+            showExportResult = true
+
+            print("✅ Weekly archive completed")
+
+        } catch {
+
+            exportResultMessage = """
+            ⚠️ Close Week interrupted.
+
+            Confirmed loads archived: \(archivedLoads)
+            Confirmed fuel archived: \(archivedFuel)
+
+            Error:
+            \(error.localizedDescription)
+
+            Some records may already be archived.
+            Review weekly records before retrying.
+
+            Original cloud pictures retained.
+            """
+
+            showExportResult = true
+
+            print("❌ Close Week interrupted:", error)
+        }
     }
 }
 

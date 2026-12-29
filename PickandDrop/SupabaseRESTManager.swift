@@ -13,6 +13,83 @@ final class SupabaseRESTManager {
     
     private init() {}
     
+    @MainActor
+    func verifyAdminAccess() async throws {
+
+        guard let userID =
+            SupabaseAuthManager.shared.currentUserID,
+            SupabaseAuthManager.shared.accessToken != nil
+        else {
+            throw SupabaseAuthError.server(
+                "An authenticated session is required."
+            )
+        }
+
+        let data = try await request(
+            table: "rpc/is_pickdrop_admin",
+            method: "POST",
+            body: Data("{}".utf8)
+        )
+
+        let isAdmin = try JSONDecoder()
+            .decode(Bool.self, from: data)
+
+        guard isAdmin,
+              SupabaseAuthManager.shared.currentUserID == userID,
+              SupabaseAuthManager.shared.accessToken != nil
+        else {
+            throw SupabaseAuthError.server(
+                "Active administrator access is required."
+            )
+        }
+
+        print("🔐 Administrator access verified")
+    }
+    
+    func fetchAllPages<T: Decodable>(
+        table: String,
+        filters: String = "",
+        as type: T.Type
+    ) async throws -> [T] {
+
+        var results: [T] = []
+
+        let pageSize = 100
+        var offset = 0
+
+        while true {
+
+            let data = try await request(
+                table: table,
+                query:
+                    "?select=*" +
+                    filters +
+                    "&order=id.asc" +
+                    "&limit=\(pageSize)" +
+                    "&offset=\(offset)"
+            )
+
+            let page = try JSONDecoder()
+                .decode([T].self, from: data)
+
+            if page.isEmpty {
+                break
+            }
+
+            results.append(contentsOf: page)
+
+            offset += page.count
+        }
+
+        print(
+            "✅ Complete paginated fetch:",
+            table,
+            results.count
+        )
+
+        return results
+    }
+    
     func request(
         table: String,
         method: String = "GET",
@@ -346,6 +423,26 @@ final class LoadSupabaseManager {
     static let shared = LoadSupabaseManager()
 
     private init() {}
+    
+    func fetchLoadsForCloseWeek() async throws -> [SupabaseLoad] {
+
+        try await SupabaseRESTManager.shared.fetchAllPages(
+            table: "pickdrop_loads",
+            filters:
+                "&status=eq.delivered" +
+                "&is_archived=eq.false",
+            as: SupabaseLoad.self
+        )
+    }
+    
+    func fetchLoadsForPhotoExport() async throws -> [SupabaseLoad] {
+
+        try await SupabaseRESTManager.shared.fetchAllPages(
+            table: "pickdrop_loads",
+            filters: "&or=(pickup_photo_path.not.is.null,delivery_photo_path.not.is.null)",
+            as: SupabaseLoad.self
+        )
+    }
 
     func fetchLoads() async -> [SupabaseLoad] {
 
@@ -477,8 +574,9 @@ final class LoadSupabaseManager {
         ratePerTon: Double,
         fuelSurchargePerTon: Double,
         ratePerLoad: Double,
-        ratePerHour: Double
-    ) async -> Bool {
+        ratePerHour: Double,
+        pickupPhotoPath: String? = nil
+        ) async -> Bool {
         
         let cleanTicket =
         pickupTicketNumber
@@ -543,6 +641,8 @@ final class LoadSupabaseManager {
             
             "pickup_ticket_number": cleanTicket,
             "pickup_tons": pickupTons,
+            "pickup_photo_path":
+                (pickupPhotoPath as Any?) ?? NSNull(),
             
             "status":
                 billingType == "per_hour"
@@ -639,18 +739,25 @@ final class LoadSupabaseManager {
         loadID: UUID,
         dropoffLocation: String,
         deliveryTicketNumber: String,
-        deliveryTons: Double
+        deliveryTons: Double,
+        deliveryPhotoPath: String? = nil
     ) async -> Bool {
-        
-        let body: [String: Any] = [
+
+        var body: [String: Any] = [
             "dropoff_location": dropoffLocation,
             "delivery_ticket_number": deliveryTicketNumber,
             "delivery_tons": deliveryTons,
             "status": "delivered",
             "delivered_at":
                 ISO8601DateFormatter()
-                .string(from: Date())
+                    .string(from: Date())
         ]
+
+        if let deliveryPhotoPath {
+
+            body["delivery_photo_path"] =
+                deliveryPhotoPath
+        }
         
         do {
             
@@ -796,6 +903,107 @@ final class LoadSupabaseManager {
         }
     }
     
+    @MainActor
+    func markTicketPhotoSaved(
+        loadID: UUID,
+        path: String,
+        type: TicketPhotoStorageManager.TicketType
+    ) async -> Bool {
+
+        let pathColumn: String
+        let savedColumn: String
+
+        switch type {
+
+        case .pickup:
+
+            pathColumn = "pickup_photo_path"
+            savedColumn = "pickup_photo_saved_at"
+
+        case .delivery:
+
+            pathColumn = "delivery_photo_path"
+            savedColumn = "delivery_photo_saved_at"
+        }
+
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-_.")
+
+        guard let encodedPath =
+            path.addingPercentEncoding(
+                withAllowedCharacters: allowed
+            )
+        else {
+            return false
+        }
+
+        let body: [String: Any] = [
+            savedColumn:
+                ISO8601DateFormatter().string(from: Date())
+        ]
+
+        do {
+
+            let data = try JSONSerialization.data(
+                withJSONObject: body
+            )
+
+            let response =
+                try await SupabaseRESTManager.shared.request(
+                    table: "pickdrop_loads",
+                    method: "PATCH",
+                    query:
+                        "?id=eq.\(loadID.uuidString)" +
+                        "&\(pathColumn)=eq.\(encodedPath)" +
+                        "&status=eq.delivered",
+                    body: data
+                )
+
+            let rows =
+                try JSONDecoder().decode(
+                    [SupabaseLoad].self,
+                    from: response
+                )
+
+            guard rows.count == 1,
+                  let updated = rows.first,
+                  updated.id == loadID
+            else {
+
+                print("❌ Ticket saved update not confirmed")
+
+                return false
+            }
+
+            let confirmed: Bool
+
+            switch type {
+
+            case .pickup:
+
+                confirmed =
+                    updated.pickup_photo_path == path &&
+                    updated.pickup_photo_saved_at != nil
+
+            case .delivery:
+
+                confirmed =
+                    updated.delivery_photo_path == path &&
+                    updated.delivery_photo_saved_at != nil
+            }
+
+            print("📋 Ticket export confirmed:", confirmed)
+
+            return confirmed
+
+        } catch {
+
+            print("❌ Ticket export confirmation failed:", error)
+
+            return false
+        }
+    }
+    
     func archiveLoad(loadID: UUID) async {
 
         let body: [String: Any] = [
@@ -835,6 +1043,58 @@ final class LoadSupabaseManager {
         } catch {
             print("❌ Failed deleting archived loads:", error)
         }
+    }
+    
+    @MainActor
+    func archiveVerifiedLoad(
+        load: SupabaseLoad
+    ) async throws {
+
+        let body: [String: Any] = [
+            "is_archived": true
+        ]
+
+        let data = try JSONSerialization.data(
+            withJSONObject: body
+        )
+        
+        let pickupFilter = try photoPathFilter(
+            column: "pickup_photo_path",
+            path: load.pickup_photo_path
+        )
+
+        let deliveryFilter = try photoPathFilter(
+            column: "delivery_photo_path",
+            path: load.delivery_photo_path
+        )
+
+        let response =
+            try await SupabaseRESTManager.shared.request(
+                table: "pickdrop_loads",
+                method: "PATCH",
+                query:
+                    "?id=eq.\(load.id.uuidString)" +
+                    "&status=eq.delivered" +
+                    "&is_archived=eq.false" +
+                    pickupFilter +
+                    deliveryFilter,
+                body: data
+            )
+
+        let rows = try JSONDecoder()
+            .decode([SupabaseLoad].self, from: response)
+
+        guard rows.count == 1,
+              let updated = rows.first,
+              updated.id == load.id,
+              updated.is_archived == true
+        else {
+            throw SupabaseAuthError.server(
+                "Unable to confirm archived load: \(load.id)"
+            )
+        }
+
+        print("✅ Load archive verified:", load.id)
     }
     
     func archiveDeliveredLoads() async {

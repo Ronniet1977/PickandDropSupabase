@@ -78,6 +78,12 @@ struct SupabaseLoad: Codable, Identifiable {
     let rate_per_hour: Double?
     
     let billable_hours: Double?
+    
+    let pickup_photo_path: String?
+    let delivery_photo_path: String?
+
+    let pickup_photo_saved_at: String?
+    let delivery_photo_saved_at: String?
 }
 
 struct SupabaseFuel: Codable, Identifiable {

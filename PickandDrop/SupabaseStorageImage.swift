@@ -1,72 +1,98 @@
-//
-//  SupabaseStorageImage.swift
-//  PickandDrop
-//
-//  Created by Ronald Thayer Jr on 6/7/26.
-//
-
 import SwiftUI
 import UIKit
 
 struct SupabaseStorageImage: View {
+
     let path: String
 
     @State private var image: UIImage?
     @State private var isLoading = true
+    @State private var errorMessage: String?
 
     var body: some View {
+
         Group {
+
             if let image {
+
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
+
             } else if isLoading {
-                ProgressView()
+
+                ProgressView("Loading receipt...")
+
             } else {
-                Image(systemName: "photo")
-                    .foregroundStyle(.secondary)
+
+                VStack(spacing: 12) {
+
+                    Image(systemName: "photo.badge.exclamationmark")
+                        .font(.largeTitle)
+                        .foregroundStyle(.secondary)
+
+                    Text(errorMessage ?? "Receipt unavailable")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+
+                    Button {
+
+                        Task {
+                            await loadImage()
+                        }
+
+                    } label: {
+
+                        Label(
+                            "Try Again",
+                            systemImage: "arrow.clockwise"
+                        )
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .padding()
             }
         }
-        .task {
+        .task(id: path) {
             await loadImage()
         }
     }
 
-    func loadImage() async {
-        guard let url = URL(
-            string: "\(SupabaseConfig.projectURL)/storage/v1/object/fuel-receipts/\(path)"
-        ) else {
+    @MainActor
+    private func loadImage() async {
+
+        isLoading = true
+        errorMessage = nil
+        image = nil
+
+        defer {
             isLoading = false
-            return
         }
 
-        var request = URLRequest(url: url)
-        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(SupabaseConfig.anonKey)", forHTTPHeaderField: "Authorization")
-
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
 
-            if let http = response as? HTTPURLResponse {
-                print("Receipt image status:", http.statusCode)
+            let data =
+                try await FuelReceiptStorageManager.shared
+                    .downloadReceipt(path: path)
+
+            guard let loadedImage = UIImage(data: data)
+            else {
+
+                errorMessage = "Invalid receipt picture."
+
+                return
             }
 
-            if let loadedImage = UIImage(data: data) {
-                await MainActor.run {
-                    self.image = loadedImage
-                    self.isLoading = false
-                }
-            } else {
-                await MainActor.run {
-                    self.isLoading = false
-                }
-            }
+            image = loadedImage
+
+            print("✅ Authenticated fuel receipt loaded")
+
         } catch {
-            print("Receipt image load failed:", error)
 
-            await MainActor.run {
-                self.isLoading = false
-            }
+            errorMessage = "Unable to load receipt."
+
+            print("❌ Receipt image load failed:", error)
         }
     }
 }
