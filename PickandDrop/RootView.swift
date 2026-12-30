@@ -129,17 +129,6 @@ struct RootView: View {
     @MainActor
     private func checkForRequiredUpdate() async {
         
-#if DEBUG
-        
-        print("🛠 DEBUG build — update gate bypassed")
-        
-        updateRequired = false
-        updateURL = nil
-        
-        return
-        
-#else
-        
         guard let config =
                 await AppUpdateManager.shared
             .fetchConfig()
@@ -180,7 +169,6 @@ struct RootView: View {
             updateURL = nil
         }
         
-#endif
     }
     
     @MainActor

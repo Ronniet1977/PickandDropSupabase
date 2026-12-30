@@ -7,12 +7,10 @@
 
 import Foundation
 
-func photoPathFilter(
-    column: String,
-    path: String?
+func archiveFilter<Value: CustomStringConvertible>(
+    _ column: String, _ value: Value?
 ) throws -> String {
-
-    guard let path else {
+    guard let path = value?.description else {
         return "&\(column)=is.null"
     }
 

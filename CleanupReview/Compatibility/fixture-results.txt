@@ -1,0 +1,47 @@
+Private fixture /private/tmp/pdtest.an1EO4IT
+waiting for server to start.... done
+server started
+ control_mode
+--------------
+
+(1 row)
+
+held 1e3fbb07-3fe8-412a-a590-d0df00dfc0c8 ValueError
+held 87a734b9-aa91-4284-b4f7-e7bd69f2c540 ValueError
+held 43f02476-05a5-47e0-80ac-6fd9562ed53a ValueError
+PASS invalid image and wrong generation held
+PASS registrar and idempotent rescan
+ control_mode
+--------------
+
+(1 row)
+
+ control_mode
+--------------
+
+(1 row)
+
+ control_mode
+--------------
+
+(1 row)
+
+ control_mode
+--------------
+
+(1 row)
+
+ control_mode
+--------------
+
+(1 row)
+
+                               ?column?
+----------------------------------------------------------------------
+ PASS isolated policy, recovery, tombstone and historical data checks
+(1 row)
+
+PASS disarm wins against concurrent permit and invalidates earlier reservation
+PASS shared link wins against concurrent permit
+waiting for server to shut down.... done
+server stopped

@@ -304,10 +304,6 @@ struct FinishDayView: View {
             if load.status == "delivered" ||
                 load.delivered_at != nil {
 
-                // await LoadSupabaseManager.shared.archiveLoad(
-                //     loadID: load.id
-                // )
-
                 print(
                     "✅ Delivered load kept active:",
                     load.pickup_ticket_number ?? ""

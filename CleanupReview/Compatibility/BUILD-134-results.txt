@@ -1,0 +1,29 @@
+PASS legacy PUT 200
+PASS legacy PUT 200
+PASS legacy read
+PASS registrar verified all three before archive
+PASS attempted replacement blocked
+PASS prearchive deletion refused or empty 200 b'[]'
+Close Week interrupted. Export incomplete. No new archive or deletion started. The operation couldn’t be completed. (NSURLErrorDomain error -1102.)
+Photos verified: 0
+Loads archived: 0
+Fuel records archived: 0
+Cloud deletions confirmed: 0
+Earlier deletions reconciled: 0
+Pending cleanup: 3
+Photos verified: 3
+Loads archived: 1
+Fuel records archived: 1
+Cloud deletions confirmed: 3
+Earlier deletions reconciled: 0
+Pending cleanup: 0
+PASS one Close Week removes three verified objects, preserves amounts and timestamps
+Photos verified: 0
+Loads archived: 0
+Fuel records archived: 0
+Cloud deletions confirmed: 0
+Earlier deletions reconciled: 1
+Pending cleanup: 0
+PASS only legacy bytes remain in local Storage backend
+PASS delayed registrar, post-delete interruption and archived-only recovery
+server stopped

@@ -1,6 +1,4 @@
 import Foundation
-import UIKit
-import Photos
 
 @MainActor
 final class FuelReceiptManager {
@@ -16,6 +14,7 @@ final class FuelReceiptManager {
         fuelEntries: [SupabaseFuel]
     ) async -> PhotoExportResult {
 
+        let login = SupabaseAuthManager.shared.loginID
         var result = PhotoExportResult()
 
         guard !isExporting else {
@@ -41,30 +40,24 @@ final class FuelReceiptManager {
 
             do {
 
+                try SupabaseAuthManager.shared.requireLogin(login)
                 let data =
                     try await FuelReceiptStorageManager.shared
                         .downloadReceipt(path: path)
 
-                guard let image = UIImage(data: data)
-                else {
-                    result.recordFailure(
-                        "Invalid fuel receipt: \(path)"
-                    )
-                    continue
-                }
-
+                try SupabaseAuthManager.shared.requireLogin(login)
                 let assetID =
                     try await PhotoAlbumManager.shared.save(
-                        image: image,
-                        to: .fuelReceipts,
-                        sourcePath: path
+                        data: data,
+                        sourcePath: path,
+                        to: .fuelReceipts
                     )
 
+                try SupabaseAuthManager.shared.requireLogin(login)
                 result.recordSuccess()
 
                 print("✅ Fuel receipt verified:", path)
                 print("📸 Asset identifier:", assetID)
-                print("🔒 TEST MODE: Supabase picture retained")
 
             } catch {
 
@@ -87,17 +80,5 @@ final class FuelReceiptManager {
         print("=================================")
 
         return result
-    }
-
-    func deleteReceiptFromSupabase(
-        path: String
-    ) async -> Bool {
-
-        print(
-            "🔒 Cloud deletion temporarily disabled:",
-            path
-        )
-
-        return false
     }
 }

@@ -141,6 +141,22 @@ final class SupabaseAuthManager {
 
     private init() {}
 
+    // Rotating a token preserves the login. Signing in again, even as the
+    // same user, invalidates outstanding requests and refresh tasks.
+    private(set) var loginID = UUID()
+
+    private func invalidateLogin() {
+        loginID = UUID()
+        restoreTask?.cancel()
+        restoreTask = nil
+    }
+
+    func requireLogin(_ expected: UUID) throws {
+        guard loginID == expected else {
+            throw SupabaseAuthError.server("Login session changed.")
+        }
+    }
+
     private(set) var accessToken: String?
     private(set) var refreshToken: String?
     private(set) var currentUserID: UUID?
@@ -221,6 +237,7 @@ final class SupabaseAuthManager {
                 from: responseData
             )
 
+        invalidateLogin()
         accessToken =
             session.access_token
 
@@ -432,6 +449,8 @@ final class SupabaseAuthManager {
             )
         }
 
+        invalidateLogin()
+        currentUserID = nil
         accessToken =
             recoveryAccessToken
 
@@ -541,10 +560,12 @@ final class SupabaseAuthManager {
             return await existingTask.value
         }
         
+        let login = loginID
         let task =
         Task<AuthRestoreResult, Never> {
             
-            await self.performRestoreSession()
+            guard login == self.loginID else { return .noSession }
+            return await self.performRestoreSession(login: login)
         }
         
         restoreTask = task
@@ -552,12 +573,11 @@ final class SupabaseAuthManager {
         let result =
         await task.value
         
-        restoreTask = nil
-        
+        if login == loginID { restoreTask = nil }
         return result
     }
 
-    private func performRestoreSession() async -> AuthRestoreResult {
+    private func performRestoreSession(login: UUID) async -> AuthRestoreResult {
         
         guard let storedRefreshToken =
                 AuthKeychain.loadRefreshToken()
@@ -626,6 +646,7 @@ final class SupabaseAuthManager {
                 for: request
             )
             
+            guard login == loginID else { return .noSession }
             guard let http =
                     response as? HTTPURLResponse
             else {
@@ -649,6 +670,10 @@ final class SupabaseAuthManager {
                     from: responseData
                 )
                 
+                if let currentUserID, currentUserID != session.user.id {
+                    return .invalidSession
+                }
+
                 accessToken =
                 session.access_token
                 
@@ -692,6 +717,7 @@ final class SupabaseAuthManager {
                     error.localizedDescription
                 )
                 
+                invalidateLogin()
                 accessToken = nil
                 refreshToken = nil
                 currentUserID = nil
@@ -730,6 +756,7 @@ final class SupabaseAuthManager {
 
     func clearSession() {
 
+        invalidateLogin()
         accessToken = nil
         refreshToken = nil
         currentUserID = nil
@@ -743,6 +770,7 @@ final class SupabaseAuthManager {
     
     func clearSavedSession() {
 
+        invalidateLogin()
         accessToken = nil
         refreshToken = nil
         currentUserID = nil

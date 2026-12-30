@@ -8,6 +8,7 @@
 import Foundation
 import UIKit
 import Photos
+import CryptoKit
 
 @MainActor
 final class PhotoAlbumManager {
@@ -19,7 +20,7 @@ final class PhotoAlbumManager {
     private var isSavingPhoto = false
 
     private let exportHistoryKey =
-        "PickDropPhotoExportHistoryV1"
+        "PickDropPhotoExportHistoryV2"
 
     private var exportHistory: [String: String] {
 
@@ -133,39 +134,59 @@ final class PhotoAlbumManager {
         return createdAlbum
     }
     
-    private func containsAsset(
-        identifier: String,
-        in collection: PHAssetCollection
-    ) -> Bool {
-
+    // Compare the original file, never a thumbnail or a rendered edit.
+    private func matches(
+        _ identifier: String,
+        in collection: PHAssetCollection,
+        digest: String
+    ) async throws -> Bool {
         let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "localIdentifier == %@", identifier)
+        guard let asset = PHAsset.fetchAssets(in: collection, options: options).firstObject else {
+            return false
+        }
 
-        options.predicate = NSPredicate(
-            format: "localIdentifier == %@",
-            identifier
-        )
+        let request = PHImageRequestOptions()
+        request.version = .original
+        request.deliveryMode = .highQualityFormat
+        request.isNetworkAccessAllowed = true
+        let original: Data = try await withCheckedThrowingContinuation { continuation in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: request) {
+                data, _, _, info in
+                if let data {
+                    continuation.resume(returning: data)
+                } else {
+                    continuation.resume(throwing: info?[PHImageErrorKey] as? Error ?? URLError(.cannotDecodeContentData))
+                }
+            }
+        }
+        return WeeklyPicture.digest(original) == digest &&
+            PHAsset.fetchAssets(in: collection, options: options).count == 1
+    }
 
-        let assets = PHAsset.fetchAssets(
-            in: collection,
-            options: options
-        )
-
-        return assets.count == 1
+    func verify(_ proof: WeeklyProof) async throws {
+        try await requestPermission()
+        let album: Album = proof.picture.kind == .receipt ? .fuelReceipts : .tickets
+        guard let collection = findAlbum(album),
+              try await matches(proof.asset, in: collection, digest: proof.sha256) else {
+            throw AlbumError.photoCreationFailed
+        }
     }
 
     // MARK: - Save Picture
 
     @discardableResult
     func save(
-        image: UIImage,
-        to album: Album,
-        sourcePath: String? = nil
+        data: Data,
+        sourcePath: String,
+        to album: Album
     ) async throws -> String {
 
         guard !isSavingPhoto else {
             throw AlbumError.exportInProgress
         }
 
+        let login = SupabaseAuthManager.shared.loginID
         isSavingPhoto = true
 
         defer {
@@ -177,26 +198,23 @@ final class PhotoAlbumManager {
         let collection =
             try await getOrCreateAlbum(album)
 
-        let historyKey = sourcePath.map {
-            "\(album.rawValue)|\($0)"
-        }
-
-        // MARK: - Duplicate Protection
-
-        if let historyKey,
-           let existingID = exportHistory[historyKey],
-           containsAsset(
-               identifier: existingID,
-               in: collection
-           ) {
-
-            print("⏭️ Photo already exported:", historyKey)
-
+        guard UIImage(data: data) != nil else { throw AlbumError.photoCreationFailed }
+        let digest = SHA256.hash(data: data)
+        let hexDigest = digest.map { String(format: "%02x", $0) }.joined()
+        let historyKey = "\(album.rawValue)|\(Data(digest).base64EncodedString())"
+        // A path from the previous release is only a candidate, never proof.
+        let legacyID = UserDefaults.standard.dictionary(forKey: "PickDropPhotoExportHistoryV1")?[
+            "\(album.rawValue)|\(sourcePath)"
+        ] as? String
+        if let existingID = exportHistory[historyKey] ?? legacyID,
+           try await matches(existingID, in: collection, digest: hexDigest) {
+            if exportHistory[historyKey] == nil { exportHistory[historyKey] = existingID }
             return existingID
         }
 
-        // MARK: - Create Exact Photo
+        // Preserve the exact bytes for later verification.
 
+        try SupabaseAuthManager.shared.requireLogin(login)
         let capture = AssetIdentifierCapture()
 
         try await PHPhotoLibrary.shared().performChanges {
@@ -209,10 +227,8 @@ final class PhotoAlbumManager {
                 return
             }
 
-            let assetRequest =
-                PHAssetChangeRequest
-                    .creationRequestForAsset(from: image)
-
+            let assetRequest = PHAssetCreationRequest.forAsset()
+            assetRequest.addResource(with: .photo, data: data, options: nil)
             guard let placeholder =
                 assetRequest.placeholderForCreatedAsset
             else {
@@ -228,25 +244,13 @@ final class PhotoAlbumManager {
 
         // MARK: - Verify Exact Asset
 
-        guard let assetID = capture.identifier,
-              containsAsset(
-                  identifier: assetID,
-                  in: collection
-              )
-        else {
+        guard let assetID = capture.identifier else { throw AlbumError.photoCreationFailed }
+        // Keep a candidate across transient Photos read failures. Every reuse
+        // still requires both the original bytes and album membership.
+        exportHistory[historyKey] = assetID
+        guard try await matches(assetID, in: collection, digest: hexDigest) else {
 
             throw AlbumError.photoCreationFailed
-        }
-
-        // MARK: - Remember Successful Export
-
-        if let historyKey {
-
-            var history = exportHistory
-
-            history[historyKey] = assetID
-
-            exportHistory = history
         }
 
         print("✅ Verified photo in album:", album.rawValue)

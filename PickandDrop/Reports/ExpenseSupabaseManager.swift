@@ -49,21 +49,12 @@ final class ExpenseSupabaseManager {
         
         do {
             
-            let data =
-            try await
-            SupabaseRESTManager.shared
-                .request(
-                    table:
-                        "pickdrop_expense_categories",
-                    query:
-                        "?select=*&is_active=eq.true&order=name.asc"
-                )
-            
-            return try JSONDecoder()
-                .decode(
-                    [SupabaseExpenseCategory].self,
-                    from: data
-                )
+            return try await SupabaseRESTManager.shared.fetchAllPages(
+                table: "pickdrop_expense_categories",
+                filters: "&is_active=eq.true",
+                order: "name.asc,id.asc",
+                as: SupabaseExpenseCategory.self
+            )
             
         } catch {
             
@@ -140,21 +131,11 @@ final class ExpenseSupabaseManager {
         
         do {
             
-            let data =
-            try await
-            SupabaseRESTManager.shared
-                .request(
-                    table:
-                        "pickdrop_expenses",
-                    query:
-                        "?select=*&order=expense_date.desc,created_at.desc"
-                )
-            
-            return try JSONDecoder()
-                .decode(
-                    [SupabaseExpense].self,
-                    from: data
-                )
+            return try await SupabaseRESTManager.shared.fetchAllPages(
+                table: "pickdrop_expenses",
+                order: "expense_date.desc,created_at.desc,id.asc",
+                as: SupabaseExpense.self
+            )
             
         } catch {
             

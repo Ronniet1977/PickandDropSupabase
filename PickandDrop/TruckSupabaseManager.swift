@@ -26,19 +26,12 @@ final class TruckSupabaseManager {
 
         do {
 
-            let data =
-                try await SupabaseRESTManager.shared.request(
-                    table: "pickdrop_trucks",
-                    query:
-                        "?select=*&is_active=eq.true&order=truck_number.asc"
-                )
-
-            let trucks =
-                try JSONDecoder()
-                    .decode(
-                        [SupabaseTruck].self,
-                        from: data
-                    )
+            let trucks = try await SupabaseRESTManager.shared.fetchAllPages(
+                table: "pickdrop_trucks",
+                filters: "&is_active=eq.true",
+                order: "truck_number.asc,id.asc",
+                as: SupabaseTruck.self
+            )
 
             print("🚚 Loaded active trucks:", trucks.count)
 
@@ -58,19 +51,11 @@ final class TruckSupabaseManager {
 
         do {
 
-            let data =
-                try await SupabaseRESTManager.shared.request(
-                    table: "pickdrop_trucks",
-                    query:
-                        "?select=*&order=truck_number.asc"
-                )
-
-            let trucks =
-                try JSONDecoder()
-                    .decode(
-                        [SupabaseTruck].self,
-                        from: data
-                    )
+            let trucks = try await SupabaseRESTManager.shared.fetchAllPages(
+                table: "pickdrop_trucks",
+                order: "truck_number.asc,id.asc",
+                as: SupabaseTruck.self
+            )
 
             print("🚚 Loaded all trucks:", trucks.count)
 

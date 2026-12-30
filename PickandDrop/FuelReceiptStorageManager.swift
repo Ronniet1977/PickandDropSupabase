@@ -143,6 +143,10 @@ final class FuelReceiptStorageManager {
         }
 
         var request = URLRequest(url: url)
+        if method == "GET" {
+            request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        }
 
         request.httpMethod = method
 
@@ -174,11 +178,13 @@ final class FuelReceiptStorageManager {
 
         request.httpBody = body
 
+        let login = SupabaseAuthManager.shared.loginID
         let (data, response) =
             try await URLSession.shared.data(
                 for: request
             )
 
+        try SupabaseAuthManager.shared.requireLogin(login)
         guard let http =
             response as? HTTPURLResponse
         else {
@@ -195,6 +201,7 @@ final class FuelReceiptStorageManager {
                 await SupabaseAuthManager.shared
                     .restoreSession()
 
+            try SupabaseAuthManager.shared.requireLogin(login)
             switch result {
 
             case .restored:

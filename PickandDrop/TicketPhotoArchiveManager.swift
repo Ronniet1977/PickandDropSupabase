@@ -1,5 +1,4 @@
 import Foundation
-import UIKit
 
 @MainActor
 final class TicketPhotoArchiveManager {
@@ -15,6 +14,7 @@ final class TicketPhotoArchiveManager {
         loads: [SupabaseLoad]
     ) async -> PhotoExportResult {
 
+        let login = SupabaseAuthManager.shared.loginID
         var result = PhotoExportResult()
 
         guard !isExporting else {
@@ -41,30 +41,24 @@ final class TicketPhotoArchiveManager {
 
                 do {
 
+                    try SupabaseAuthManager.shared.requireLogin(login)
                     let data =
                         try await TicketPhotoStorageManager.shared
                             .downloadTicket(path: path)
 
-                    guard let image = UIImage(data: data)
-                    else {
-                        result.recordFailure(
-                            "Invalid ticket picture: \(path)"
-                        )
-                        continue
-                    }
-
+                    try SupabaseAuthManager.shared.requireLogin(login)
                     let assetID =
                         try await PhotoAlbumManager.shared.save(
-                            image: image,
-                            to: .tickets,
-                            sourcePath: path
+                            data: data,
+                            sourcePath: path,
+                            to: .tickets
                         )
 
+                    try SupabaseAuthManager.shared.requireLogin(login)
                     result.recordSuccess()
 
                     print("✅ Ticket photo verified:", path)
                     print("📸 Asset identifier:", assetID)
-                    print("🔒 TEST MODE: Supabase picture retained")
 
                 } catch {
 

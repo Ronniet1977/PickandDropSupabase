@@ -74,28 +74,6 @@ final class TicketPhotoStorageManager {
         )
     }
 
-    // MARK: - Delete Ticket
-
-    func deleteTicket(
-        path: String
-    ) async throws {
-
-        let body = try JSONSerialization.data(
-            withJSONObject: [
-                "prefixes": [path]
-            ]
-        )
-
-        _ = try await storageRequest(
-            endpoint: "object/\(bucket)",
-            method: "DELETE",
-            body: body,
-            contentType: "application/json"
-        )
-
-        print("✅ Ticket photo delete request completed:", path)
-    }
-
     // MARK: - Authenticated Storage Request
 
     private func storageRequest(
@@ -124,6 +102,10 @@ final class TicketPhotoStorageManager {
         }
 
         var request = URLRequest(url: url)
+        if method == "GET" {
+            request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        }
 
         request.httpMethod = method
 
@@ -155,11 +137,13 @@ final class TicketPhotoStorageManager {
 
         request.httpBody = body
 
+        let login = SupabaseAuthManager.shared.loginID
         let (data, response) =
             try await URLSession.shared.data(
                 for: request
             )
 
+        try SupabaseAuthManager.shared.requireLogin(login)
         guard let http =
                 response as? HTTPURLResponse
         else {
@@ -175,6 +159,7 @@ final class TicketPhotoStorageManager {
                 await SupabaseAuthManager.shared
                     .restoreSession()
 
+            try SupabaseAuthManager.shared.requireLogin(login)
             switch result {
 
             case .restored:

@@ -1401,6 +1401,7 @@ struct AdminDashboardView: View {
     }
     
     func logout() {
+        SupabaseAuthManager.shared.clearSession()
 
         currentDriverName = ""
         isLoggedIn = false

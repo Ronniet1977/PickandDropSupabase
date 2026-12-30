@@ -17,13 +17,11 @@ final class DriverSupabaseManager {
 
         do {
 
-            let data = try await SupabaseRESTManager.shared.request(
+            let drivers = try await SupabaseRESTManager.shared.fetchAllPages(
                 table: "pickdrop_drivers",
-                query: "?select=*&order=name"
+                order: "name,id.asc",
+                as: SupabaseDriver.self
             )
-
-            let drivers = try JSONDecoder()
-                .decode([SupabaseDriver].self, from: data)
 
             print("✅ Loaded drivers:", drivers.count)
 

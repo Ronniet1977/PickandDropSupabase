@@ -963,6 +963,7 @@ struct DriverDashboardView: View {
     }
     
     func logout() {
+        SupabaseAuthManager.shared.clearSession()
 
         // Old iCloud session tracking disabled
         // DriverSessionManager.logout(

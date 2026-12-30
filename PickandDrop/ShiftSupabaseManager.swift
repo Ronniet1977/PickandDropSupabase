@@ -33,22 +33,19 @@ final class ShiftSupabaseManager {
     
     // MARK: - Fetch
     
+    func invoiceShifts() async throws -> [SupabaseShift] {
+        try await SupabaseRESTManager.shared.fetchAllPages(
+            table: "pickdrop_shifts",
+            order: "started_at.desc,id.asc",
+            as: SupabaseShift.self
+        )
+    }
+
     func fetchShifts() async -> [SupabaseShift] {
         
         do {
             
-            let data =
-            try await SupabaseRESTManager.shared.request(
-                table: "pickdrop_shifts",
-                query: "?select=*&order=started_at.desc"
-            )
-            
-            let shifts =
-            try JSONDecoder().decode(
-                [SupabaseShift].self,
-                from: data
-            )
-            
+            let shifts = try await invoiceShifts()
             print(
                 "✅ Loaded shifts:",
                 shifts.count
@@ -844,16 +841,10 @@ final class LocationSupabaseManager {
         
         do {
             
-            let data =
-            try await SupabaseRESTManager.shared.request(
+            let locations = try await SupabaseRESTManager.shared.fetchAllPages(
                 table: "pickdrop_locations",
-                query: "?select=*&order=name"
-            )
-            
-            let locations =
-            try JSONDecoder().decode(
-                [SupabaseLocation].self,
-                from: data
+                order: "name,id.asc",
+                as: SupabaseLocation.self
             )
             
             print(
