@@ -1,0 +1,17 @@
+iOS 26.7.3 • 2026-12-30T01:47:30Z
+Waiting for Full Access
+PhotoKit status 3
+Album counts before [4, 5]
+pickup predicate 1 direct 1 member true
+image 72627 48684662554e44ec62a88d8b86cd6a0fff9b7736cf08c9bd308945e80d156ae8
+JPEG SOS through EOF equal true • source 7a54afbda7b98627e381d4b6043ede3ac51661a1634694c01fac363f43203ee0 • asset 7a54afbda7b98627e381d4b6043ede3ac51661a1634694c01fac363f43203ee0
+resource 72627 48684662554e44ec62a88d8b86cd6a0fff9b7736cf08c9bd308945e80d156ae8 expected 66693 match false
+delivery predicate 1 direct 1 member true
+image 73132 baaeac3895d0f890cce6a865910fbbe27a6f2ce8e209e0ae963d51aaac2627c7
+JPEG SOS through EOF equal true • source 9017ec27df598a79449bdd2b90301956fcc1adc75917a2a06472962e6e17d818 • asset 9017ec27df598a79449bdd2b90301956fcc1adc75917a2a06472962e6e17d818
+resource 73132 baaeac3895d0f890cce6a865910fbbe27a6f2ce8e209e0ae963d51aaac2627c7 expected 67140 match false
+receipt predicate 1 direct 1 member true
+image 70519 37394724d7a7fa03002016d5d5b9a9efd18a86660da1cf2d97cddf34f9fa78c8
+JPEG SOS through EOF equal true • source 63f747af2042aa74ee525020139a6c1310ddc0695ecbdb172c11ffa556237576 • asset 63f747af2042aa74ee525020139a6c1310ddc0695ecbdb172c11ffa556237576
+resource 70519 37394724d7a7fa03002016d5d5b9a9efd18a86660da1cf2d97cddf34f9fa78c8 expected 64751 match false
+PASS complete • read-only inspection

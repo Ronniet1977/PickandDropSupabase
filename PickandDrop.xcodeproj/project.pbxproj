@@ -53,8 +53,6 @@
 		879FD98C2FC2592E00DEAC87 /* NotificationSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */; };
 		87AE4D8F30E4582800B52DC2 /* TicketPhotoStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D8E30E4582400B52DC2 /* TicketPhotoStorageManager.swift */; };
 		87AE4D9130E45D4700B52DC2 /* TicketStorageImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */; };
-		C105E1330000000000000002 /* WeeklyPhotoCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C105E1330000000000000001 /* WeeklyPhotoCleanup.swift */; };
-		C105E1330100000000000002 /* CloseWeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C105E1330100000000000001 /* CloseWeekService.swift */; };
 		87AE4D9330E45E5500B52DC2 /* PhotoAlbumManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */; };
 		87AE4D9530E45F9400B52DC2 /* TicketPhotoArchiveManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */; };
 		87AE4D9730E46C6200B52DC2 /* PhotoExportResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AE4D9630E46C5E00B52DC2 /* PhotoExportResult.swift */; };
@@ -62,6 +60,9 @@
 		87FC05093031FE75001C2F7E /* SupabaseAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */; };
 		87FC050B303219F8001C2F7E /* AuthKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC050A303219F4001C2F7E /* AuthKeychain.swift */; };
 		87FC050D30321E91001C2F7E /* AdminDriverAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FC050C30321E8D001C2F7E /* AdminDriverAuthManager.swift */; };
+		C105E1330000000000000002 /* WeeklyPhotoCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C105E1330000000000000001 /* WeeklyPhotoCleanup.swift */; };
+		C105E1330100000000000002 /* CloseWeekService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C105E1330100000000000001 /* CloseWeekService.swift */; };
+		C105E1340000000000000002 /* PhotoJPEGVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = C105E1340000000000000001 /* PhotoJPEGVerification.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -113,8 +114,6 @@
 		879FD98B2FC2592B00DEAC87 /* NotificationSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSyncManager.swift; sourceTree = "<group>"; };
 		87AE4D8E30E4582400B52DC2 /* TicketPhotoStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketPhotoStorageManager.swift; sourceTree = "<group>"; };
 		87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketStorageImage.swift; sourceTree = "<group>"; };
-		C105E1330000000000000001 /* WeeklyPhotoCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPhotoCleanup.swift; sourceTree = "<group>"; };
-		C105E1330100000000000001 /* CloseWeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloseWeekService.swift; sourceTree = "<group>"; };
 		87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAlbumManager.swift; sourceTree = "<group>"; };
 		87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketPhotoArchiveManager.swift; sourceTree = "<group>"; };
 		87AE4D9630E46C5E00B52DC2 /* PhotoExportResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoExportResult.swift; sourceTree = "<group>"; };
@@ -123,6 +122,9 @@
 		87FC05083031FE6F001C2F7E /* SupabaseAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthManager.swift; sourceTree = "<group>"; };
 		87FC050A303219F4001C2F7E /* AuthKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthKeychain.swift; sourceTree = "<group>"; };
 		87FC050C30321E8D001C2F7E /* AdminDriverAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminDriverAuthManager.swift; sourceTree = "<group>"; };
+		C105E1330000000000000001 /* WeeklyPhotoCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyPhotoCleanup.swift; sourceTree = "<group>"; };
+		C105E1330100000000000001 /* CloseWeekService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloseWeekService.swift; sourceTree = "<group>"; };
+		C105E1340000000000000001 /* PhotoJPEGVerification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoJPEGVerification.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -157,6 +159,7 @@
 				87AE4D9430E45F8F00B52DC2 /* TicketPhotoArchiveManager.swift */,
 				C105E1330000000000000001 /* WeeklyPhotoCleanup.swift */,
 				C105E1330100000000000001 /* CloseWeekService.swift */,
+				C105E1340000000000000001 /* PhotoJPEGVerification.swift */,
 				87AE4D9230E45E5000B52DC2 /* PhotoAlbumManager.swift */,
 				87AE4D9030E45D4200B52DC2 /* TicketStorageImage.swift */,
 				875167852FAD689800E8B528 /* AddFuelView.swift */,
@@ -346,6 +349,7 @@
 				8724F9CA30660AE3003FDB3D /* DriverReminderManager.swift in Sources */,
 				C105E1330000000000000002 /* WeeklyPhotoCleanup.swift in Sources */,
 				C105E1330100000000000002 /* CloseWeekService.swift in Sources */,
+				C105E1340000000000000002 /* PhotoJPEGVerification.swift in Sources */,
 				87AE4D9330E45E5500B52DC2 /* PhotoAlbumManager.swift in Sources */,
 				879F500B301EFCFC007C5D1C /* ScaleTicketOCR.swift in Sources */,
 				8771AA90305B953E00331807 /* ManageTrucksView.swift in Sources */,
@@ -497,7 +501,7 @@
 				CODE_SIGN_ENTITLEMENTS = PickandDrop/PickandDrop.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 134;
+				CURRENT_PROJECT_VERSION = 135;
 				DEVELOPMENT_TEAM = 5FA3W32A75;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -540,7 +544,7 @@
 				CODE_SIGN_ENTITLEMENTS = PickandDrop/PickandDrop.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 134;
+				CURRENT_PROJECT_VERSION = 135;
 				DEVELOPMENT_TEAM = 5FA3W32A75;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;

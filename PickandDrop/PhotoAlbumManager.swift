@@ -51,6 +51,9 @@ final class PhotoAlbumManager {
         case albumCreationFailed
         case photoCreationFailed
         case exportInProgress
+        case ambiguousAlbum
+        case unverifiedAsset
+        case invalidSource
 
         var errorDescription: String? {
 
@@ -65,6 +68,12 @@ final class PhotoAlbumManager {
             case .photoCreationFailed:
                 return "Unable to save the picture to the album."
                 
+            case .ambiguousAlbum:
+                return "More than one Photos album has this name. Review the albums before retrying."
+            case .unverifiedAsset:
+                return "The existing picture is missing, edited, or could not be verified in its album. No replacement was created."
+            case .invalidSource:
+                return "The source JPEG is invalid or has changed since export."
             case .exportInProgress:
                 return "Another picture is currently being saved."
             }
@@ -89,7 +98,7 @@ final class PhotoAlbumManager {
 
     private func findAlbum(
         _ album: Album
-    ) -> PHAssetCollection? {
+    ) throws -> PHAssetCollection? {
 
         let options = PHFetchOptions()
 
@@ -98,11 +107,13 @@ final class PhotoAlbumManager {
             album.rawValue
         )
 
-        return PHAssetCollection.fetchAssetCollections(
+        let collections = PHAssetCollection.fetchAssetCollections(
             with: .album,
             subtype: .albumRegular,
             options: options
-        ).firstObject
+        )
+        guard collections.count <= 1 else { throw AlbumError.ambiguousAlbum }
+        return collections.firstObject
     }
 
     // MARK: - Create Album
@@ -111,7 +122,7 @@ final class PhotoAlbumManager {
         _ album: Album
     ) async throws -> PHAssetCollection {
 
-        if let existingAlbum = findAlbum(album) {
+        if let existingAlbum = try findAlbum(album) {
 
             return existingAlbum
         }
@@ -124,7 +135,7 @@ final class PhotoAlbumManager {
                 )
         }
 
-        guard let createdAlbum = findAlbum(album) else {
+        guard let createdAlbum = try findAlbum(album) else {
 
             throw AlbumError.albumCreationFailed
         }
@@ -134,18 +145,14 @@ final class PhotoAlbumManager {
         return createdAlbum
     }
     
-    // Compare the original file, never a thumbnail or a rendered edit.
-    private func matches(
-        _ identifier: String,
-        in collection: PHAssetCollection,
-        digest: String
-    ) async throws -> Bool {
+    private func member(_ id: String, in album: PHAssetCollection) -> PHAsset? {
         let options = PHFetchOptions()
-        options.predicate = NSPredicate(format: "localIdentifier == %@", identifier)
-        guard let asset = PHAsset.fetchAssets(in: collection, options: options).firstObject else {
-            return false
-        }
+        options.predicate = NSPredicate(format: "localIdentifier == %@", id)
+        let result = PHAsset.fetchAssets(in: album, options: options)
+        return result.count == 1 ? result.firstObject : nil
+    }
 
+    private func readOriginal(_ asset: PHAsset) async throws -> Data {
         let request = PHImageRequestOptions()
         request.version = .original
         request.deliveryMode = .highQualityFormat
@@ -160,17 +167,55 @@ final class PhotoAlbumManager {
                 }
             }
         }
-        return WeeklyPicture.digest(original) == digest &&
-            PHAsset.fetchAssets(in: collection, options: options).count == 1
+        return original
+    }
+
+    private func verifyAsset(_ id: String, album: Album, digest: String) async throws {
+        guard let collection = try findAlbum(album),
+              let asset = member(id, in: collection), !asset.hasAdjustments else {
+            throw AlbumError.unverifiedAsset
+        }
+        let bytes = try await readOriginal(asset)
+        let pin = "PickDropPhotoOriginalV1|" + id
+        let actual = WeeklyPicture.digest(bytes)
+        let previous = UserDefaults.standard.string(forKey: pin)
+        guard previous == nil || previous == actual,
+              PhotoJPEGVerification.matches(bytes, sourceSHA256: digest),
+              let current = try findAlbum(album),
+              current.localIdentifier == collection.localIdentifier,
+              let latest = member(id, in: current), !latest.hasAdjustments,
+              latest.modificationDate == asset.modificationDate else {
+            throw AlbumError.unverifiedAsset
+        }
+        // Pin even the generated thumbnail on subsequent reads. This is
+        // additional evidence only, never a substitute for the source hash.
+        UserDefaults.standard.set(actual, forKey: pin)
     }
 
     func verify(_ proof: WeeklyProof) async throws {
         try await requestPermission()
         let album: Album = proof.picture.kind == .receipt ? .fuelReceipts : .tickets
-        guard let collection = findAlbum(album),
-              try await matches(proof.asset, in: collection, digest: proof.sha256) else {
-            throw AlbumError.photoCreationFailed
+        try await verifyAsset(proof.asset, album: album, digest: proof.sha256)
+    }
+
+    // Recover after an interrupted export or a lost index. Search only the
+    // requested album, without relying on filename, date or visual similarity.
+    private func recover(in collection: PHAssetCollection, image: UIImage,
+                         digest: String) async throws -> String? {
+        guard let cg = image.cgImage else { throw AlbumError.invalidSource }
+        let assets = PHAsset.fetchAssets(in: collection, options: nil)
+        for i in 0..<assets.count {
+            try Task.checkCancellation()
+            let asset = assets.object(at: i)
+            guard asset.mediaType == .image,
+                  (asset.pixelWidth == cg.width && asset.pixelHeight == cg.height) ||
+                  (asset.pixelWidth == cg.height && asset.pixelHeight == cg.width) else { continue }
+            let bytes = try await readOriginal(asset)
+            if PhotoJPEGVerification.matches(bytes, sourceSHA256: digest) {
+                return asset.localIdentifier
+            }
         }
+        return nil
     }
 
     // MARK: - Save Picture
@@ -195,25 +240,34 @@ final class PhotoAlbumManager {
 
         try await requestPermission()
 
-        let collection =
-            try await getOrCreateAlbum(album)
-
-        guard UIImage(data: data) != nil else { throw AlbumError.photoCreationFailed }
+        guard PhotoJPEGVerification.valid(data), let image = UIImage(data: data) else {
+            throw AlbumError.invalidSource
+        }
         let digest = SHA256.hash(data: data)
-        let hexDigest = digest.map { String(format: "%02x", $0) }.joined()
+        let hexDigest = WeeklyPicture.digest(data)
         let historyKey = "\(album.rawValue)|\(Data(digest).base64EncodedString())"
-        // A path from the previous release is only a candidate, never proof.
+        let pathKey = "PickDropPhotoPathV1|" + WeeklyPicture.digest(Data("\(album.rawValue)|\(sourcePath)".utf8))
+        if let expected = UserDefaults.standard.string(forKey: pathKey), expected != hexDigest {
+            throw AlbumError.invalidSource
+        }
         let legacyID = UserDefaults.standard.dictionary(forKey: "PickDropPhotoExportHistoryV1")?[
             "\(album.rawValue)|\(sourcePath)"
         ] as? String
-        if let existingID = exportHistory[historyKey] ?? legacyID,
-           try await matches(existingID, in: collection, digest: hexDigest) {
-            if exportHistory[historyKey] == nil { exportHistory[historyKey] = existingID }
-            return existingID
+        var candidate = exportHistory[historyKey] ?? legacyID
+        if candidate == nil, let existing = try findAlbum(album) {
+            candidate = try await recover(in: existing, image: image, digest: hexDigest)
+        }
+        if let id = candidate {
+            // A known but missing/mismatched asset must never fall through to creation.
+            try await verifyAsset(id, album: album, digest: hexDigest)
+            try SupabaseAuthManager.shared.requireLogin(login)
+            if exportHistory[historyKey] != id { exportHistory[historyKey] = id }
+            UserDefaults.standard.set(hexDigest, forKey: pathKey)
+            return id
         }
 
-        // Preserve the exact bytes for later verification.
-
+        try SupabaseAuthManager.shared.requireLogin(login)
+        let collection = try await getOrCreateAlbum(album)
         try SupabaseAuthManager.shared.requireLogin(login)
         let capture = AssetIdentifierCapture()
 
@@ -248,10 +302,13 @@ final class PhotoAlbumManager {
         // Keep a candidate across transient Photos read failures. Every reuse
         // still requires both the original bytes and album membership.
         exportHistory[historyKey] = assetID
-        guard try await matches(assetID, in: collection, digest: hexDigest) else {
-
-            throw AlbumError.photoCreationFailed
+        UserDefaults.standard.set(hexDigest, forKey: pathKey)
+        do {
+            try await verifyAsset(assetID, album: album, digest: hexDigest)
+        } catch {
+            throw AlbumError.unverifiedAsset
         }
+        try SupabaseAuthManager.shared.requireLogin(login)
 
         print("✅ Verified photo in album:", album.rawValue)
         print("📸 Asset identifier:", assetID)

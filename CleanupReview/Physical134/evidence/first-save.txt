@@ -1,0 +1,5 @@
+iOS 26.7.3 • 2026-12-30T01:45:55Z
+Waiting for Full Access
+PhotoKit status 3
+Album counts before [2, 4]
+FAIL bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/pickup/47d82369-d55f-456e-90c9-43b42d81cb3f.jpg: Unable to save the picture to the album. bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/delivery/66fe8bee-f3ac-4af1-bbd3-e9edcaff3c6e.jpg: Unable to save the picture to the album. bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/8148ec77-9d6f-43bc-804b-0845ec9f7f89.jpg: Unable to save the picture to the album.

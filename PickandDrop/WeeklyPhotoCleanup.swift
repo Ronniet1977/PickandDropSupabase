@@ -194,8 +194,9 @@ struct WeeklyCleanup {
                 let asset: String
                 // Recheck the journal's exact album asset even if the
                 // UserDefaults duplicate cache was cleared since the export.
-                if let old = proofs.first(where: { $0.picture == item && $0.sha256 == digest }),
-                   (try? await api.verify(old)) != nil {
+                if let old = proofs.first(where: { $0.picture == item }) {
+                    guard old.sha256 == digest else { throw URLError(.cannotDecodeContentData) }
+                    try await api.verify(old)
                     asset = old.asset
                 } else {
                     try api.check()

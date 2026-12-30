@@ -1,0 +1,60 @@
+--- stock.swift
++++ guarded.swift
+@@ -210,53 +210,13 @@
+            try await matches(existingID, in: collection, digest: hexDigest) {
+             if exportHistory[historyKey] == nil { exportHistory[historyKey] = existingID }
+             return existingID
+-        }
+-
+-        // Preserve the exact bytes for later verification.
+-
+-        try SupabaseAuthManager.shared.requireLogin(login)
+-        let capture = AssetIdentifierCapture()
+-
+-        try await PHPhotoLibrary.shared().performChanges {
+-
+-            guard let albumRequest =
+-                PHAssetCollectionChangeRequest(
+-                    for: collection
+-                )
+-            else {
+-                return
+-            }
+-
+-            let assetRequest = PHAssetCreationRequest.forAsset()
+-            assetRequest.addResource(with: .photo, data: data, options: nil)
+-            guard let placeholder =
+-                assetRequest.placeholderForCreatedAsset
+-            else {
+-                return
+-            }
+-
+-            capture.identifier = placeholder.localIdentifier
+-
+-            albumRequest.addAssets(
+-                [placeholder] as NSArray
+-            )
+         }
+ 
+-        // MARK: - Verify Exact Asset
++        // Acceptance harness only. A cache miss would next create another asset.
++        throw NSError(domain:"AcceptanceWriteGuard",code:134,userInfo:[
++            NSLocalizedDescriptionKey:"BLOCKED new asset after duplicate check"
++        ])
+ 
+-        guard let assetID = capture.identifier else { throw AlbumError.photoCreationFailed }
+-        // Keep a candidate across transient Photos read failures. Every reuse
+-        // still requires both the original bytes and album membership.
+-        exportHistory[historyKey] = assetID
+-        guard try await matches(assetID, in: collection, digest: hexDigest) else {
+-
+-            throw AlbumError.photoCreationFailed
+-        }
+-
+-        print("✅ Verified photo in album:", album.rawValue)
+-        print("📸 Asset identifier:", assetID)
+-
+-        return assetID
+     }
+ }
+ 

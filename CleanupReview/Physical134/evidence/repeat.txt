@@ -1,0 +1,7 @@
+iOS 26.7.3 • 2026-12-30T01:47:09Z
+Waiting for Full Access
+PhotoKit status 3
+Album counts before [4, 5]
+Duplicate reuse 0/3 • new writes intercepted 3/3
+Album counts after [4, 5]
+FAIL Repeated export did not reuse all originals. No additional pictures saved.

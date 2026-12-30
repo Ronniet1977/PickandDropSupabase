@@ -1,0 +1,19 @@
+iOS 26.7.3 • 2026-12-30T01:56:43Z
+Waiting for Full Access
+PhotoKit status 3
+Album counts before [6, 6]
+PASS 1 • 3 staged + 3 UIKit images verified
+PASS 2 • 3 staged + 3 UIKit images verified
+PASS rejected missing asset
+PASS rejected wrong album
+PASS rejected wrong JPEG with valid structure
+PASS rejected corrupt source
+PASS rejected changed source at same path
+PASS rejected missing indexed ID without replacement
+PASS asset recovered by album search
+PASS same IDs • counts [6, 6] unchanged
+PASS fresh + repeat + proof pickup
+PASS fresh + repeat + proof delivery
+PASS fresh + repeat + proof receipt
+PASS final counts [8, 7]
+PASS complete
