@@ -230,9 +230,7 @@ struct WeeklyCleanup {
             }
 
             phase = "Cleanup incomplete. Unconfirmed actions remain pending."
-            // Share a wait budget across the batch. A slow or absent worker
-            // leaves records recoverable, without retrying an unsafe DELETE.
-            var remainingWaits = 30
+            // Registration is synchronous and scoped to one verified archived photo.
             for item in pictures {
                 try await api.authorize()
                 guard item.canonical, references[item.path] == 1 else {
@@ -254,25 +252,15 @@ struct WeeklyCleanup {
                     let proof = proofs[index]
                     try await api.verify(proof)
                     try api.check()
-                    var gate: WeeklyStatus
+                    let gate: WeeklyStatus
                     do {
                         gate = try await api.status(item, "reserve", proof.sha256)
-                        while gate.state == "registering", remainingWaits > 0 {
-                            remainingWaits -= 1
-                            try await Task.sleep(nanoseconds: 2_000_000_000)
-                            try await api.authorize()
-                            gate = try await api.status(item, "reserve", proof.sha256)
-                        }
                     } catch {
                         try api.check()
                         result.reasons.insert("Deletion blocked. The server safety check is unavailable.")
                         break
                     }
                     try api.check()
-                    if gate.state == "registering" {
-                        result.reasons.insert("Registration pending. Retry photo cleanup after the registrar catches up.")
-                        continue
-                    }
                     guard gate.state == "reserved", gate.sha256 == proof.sha256 else {
                         result.reasons.insert(gate.reason ?? "Server could not prove exclusive ownership and immutability.")
                         continue

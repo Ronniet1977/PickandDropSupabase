@@ -97,8 +97,28 @@ final class CloseWeekService: WeeklyOperations {
             "p_kind": picture.kind.rawValue, "p_path": picture.path,
             "p_sha": hash as Any? ?? NSNull()
         ]
-        let data = try await rest.request(table: "rpc/pickdrop_cleanup_v1", method: "POST",
-                                          body: JSONSerialization.data(withJSONObject: body))
+        let encoded = try JSONSerialization.data(withJSONObject: body)
+        let data: Data
+        if action == "reserve" {
+            guard let token = auth.accessToken,
+                  let url = URL(string: "\(SupabaseConfig.projectURL)/functions/v1/pickdrop-reserve"),
+                  url.scheme == "https" else { throw URLError(.badURL) }
+            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                                     timeoutInterval: 55)
+            request.httpMethod = "POST"
+            request.httpBody = encoded
+            request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let (bytes, response) = try await URLSession.shared.data(for: request, delegate: NoCleanupRedirect())
+            try check()
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw URLError(.badServerResponse)
+            }
+            data = bytes
+        } else {
+            data = try await rest.request(table: "rpc/pickdrop_cleanup_v2", method: "POST", body: encoded)
+        }
         try check()
         return try JSONDecoder().decode(WeeklyStatus.self, from: data)
     }
@@ -117,11 +137,30 @@ final class CloseWeekService: WeeklyOperations {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["prefixes": [picture.path]])
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let response: URLResponse
+        do {
+            (_, response) = try await URLSession.shared.data(for: request, delegate: NoCleanupRedirect())
+        } catch {
+            // Recover a lost response without replaying the DELETE. The caller still
+            // requires finish with the journal digest before reporting success.
+            try await authorize()
+            let state = try await status(picture, "inspect", nil)
+            guard state.state == "absent" || state.state == "done" else { throw error }
+            return
+        }
         try check()
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw SupabaseAuthError.server("Removal unconfirmed. Path retained for reconciliation.")
         }
         // A 2xx is not proof. Only finish may confirm absence and clear the path.
+    }
+}
+
+
+private final class NoCleanupRedirect: NSObject, URLSessionTaskDelegate {
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }

@@ -150,7 +150,10 @@ enum PhotoJPEGVerification {
         let hasOrientation = word(d,38) == 6
         let shift = hasOrientation ? 12 : 0
         let start = 304 + shift
-        guard end < d.count, end > start + 2 else { return nil }
+        // iOS 27.3 also emits a complete EXIF directory with no IFD1.
+        // Match every byte, including both independent rational densities.
+        let compact = end == 212 + shift
+        guard end < d.count, compact || end > start + 2 else { return nil }
         let length = end - start - 2
         let orientation = word(d,48)
         let dpi = word(d,14)
@@ -160,11 +163,14 @@ enum PhotoJPEGVerification {
         var saved = Directory()
         saved.short(hasOrientation ? 6 : 5)
         if hasOrientation { saved.tag(0x0112,3,orientation) }
-        saved.resolution(74 + shift,74 + shift)
+        saved.resolution(74 + shift, (compact ? 82 : 74) + shift)
         saved.tag(0x0213,3,1) // centered YCbCr
         saved.tag(0x8769,4,90 + shift)
-        saved.long(180 + shift)
-        saved.bytes.append(Data(repeating: 0, count: 16))
+        saved.long(compact ? 0 : 180 + shift)
+        for _ in 0..<2 {
+            saved.long(compact ? dpi : 0)
+            saved.long(compact ? 1 : 0)
+        }
         saved.short(7)
         saved.tag(0x9000,7,0x30323231) // Exif 0221
         saved.tag(0x9101,7,0x01020300)
@@ -173,19 +179,24 @@ enum PhotoJPEGVerification {
         saved.dimensions(size)
         saved.tag(0xa406,3,0)
         saved.long(0)
-        saved.short(6)
-        saved.tag(0x0103,3,6)
-        saved.resolution(258 + shift,266 + shift)
-        saved.tag(0x0201,4,274 + shift)
-        saved.tag(0x0202,4,length)
-        saved.long(0)
-        for _ in 0..<2 { saved.long(72); saved.long(1) }
-        guard d[24..<start].elementsEqual(saved.bytes), word(d,end-2) == 0 else { return nil }
-        let thumbnail = Data(d[start..<(end-2)])
-        guard let small = frame(thumbnail, thumbnail: true),
-              max(small.width,small.height) == 160,
-              abs(small.width * size.height - small.height * size.width) <= max(size.width,size.height),
-              decoded(thumbnail,small) != nil else { return nil }
+        if compact {
+            saved.short(0) // Exactly two trailing EXIF padding bytes.
+            guard d[24..<end].elementsEqual(saved.bytes) else { return nil }
+        } else {
+            saved.short(6)
+            saved.tag(0x0103,3,6)
+            saved.resolution(258 + shift,266 + shift)
+            saved.tag(0x0201,4,274 + shift)
+            saved.tag(0x0202,4,length)
+            saved.long(0)
+            for _ in 0..<2 { saved.long(72); saved.long(1) }
+            guard d[24..<start].elementsEqual(saved.bytes), word(d,end-2) == 0 else { return nil }
+            let thumbnail = Data(d[start..<(end-2)])
+            guard let small = frame(thumbnail, thumbnail: true),
+                  max(small.width,small.height) == 160,
+                  abs(small.width * size.height - small.height * size.width) <= max(size.width,size.height),
+                  decoded(thumbnail,small) != nil else { return nil }
+        }
 
         var input = Directory()
         input.short(hasOrientation ? 5 : 1)
